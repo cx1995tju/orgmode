@@ -1062,6 +1062,11 @@ function Headline:id_get_or_create()
   end
   local org_id = OrgId.new()
   self:set_property('ID', org_id)
+
+
+  local title = self:get_title()
+  local generated_id = title:lower():gsub("%s+", "-")
+  self:set_property('CUSTOM_ID', generated_id)
   return org_id
 end
 
