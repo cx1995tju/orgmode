@@ -21,10 +21,10 @@ end
 
 -- When first loading, check if there are active clocks
 function Clock:init()
-  local last_clocked_headline = self.files:get_clocked_headline()
-  if last_clocked_headline and last_clocked_headline:is_clocked_in() then
-    self.clocked_headline = last_clocked_headline
-  end
+  -- local last_clocked_headline = self.files:get_clocked_headline()
+  -- if last_clocked_headline and last_clocked_headline:is_clocked_in() then
+  --   self.clocked_headline = last_clocked_headline
+  -- end
 end
 
 function Clock:update_clocked_headline()
