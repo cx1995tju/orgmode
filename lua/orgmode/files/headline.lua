@@ -845,7 +845,8 @@ end
 ---@param category string
 ---@return boolean
 function Headline:matches_category(category)
-  return self:get_category() == category
+  -- return self:get_category() == category
+  return tostring(self:get_category()):match(category) ~= nil
 end
 
 ---@return OrgDate[]

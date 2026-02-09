@@ -90,6 +90,7 @@ end
 ---@param filter string
 ---@param skip_check? boolean do not check if given values exist in the current view
 function AgendaFilter:parse(filter, skip_check)
+  skip_check = true
   filter = filter or ''
   self.value = filter
   self.values = {}
