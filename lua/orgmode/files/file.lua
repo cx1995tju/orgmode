@@ -791,16 +791,19 @@ function OrgFile:get_category()
 
   local parent = vim.fn.fnamemodify(self.filename, ':h:t')
   local file = vim.fn.fnamemodify(self.filename, ':t:r')
+  local result
   if parent == 'weekly_record' then
-    return 'weekly'
+    result = 'weekly'
   elseif file =='index' then
     local grandparent = vim.fn.fnamemodify(self.filename, ':h:h:t')
-    return grandparent .. '/' .. parent
+    result = grandparent .. '/' .. parent
   elseif parent ~= '' then
-    return parent .. '/' .. file
+    result = parent .. '/' .. file
   else
-    return file
+    result = file
   end
+
+  return result:sub(1,32)
 end
 
 memoize('get_title')
