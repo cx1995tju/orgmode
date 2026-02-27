@@ -104,6 +104,14 @@ function Agenda:todos(opts)
   return self:open_view('todo', opts)
 end
 
+function Agenda:dones(opts)
+  return self:open_view('done', opts)
+end
+
+function Agenda:pauses(opts)
+  return self:open_view('pause', opts)
+end
+
 function Agenda:search()
   return self:open_view('search')
 end
@@ -204,6 +212,20 @@ function Agenda:_build_menu()
     key = 't',
     action = function()
       return self:todos()
+    end,
+  })
+  menu:add_option({
+    label = 'List of all Pause entries',
+    key = 'p',
+    action = function()
+      return self:pauses()
+    end,
+  })
+  menu:add_option({
+    label = 'List of all DONE entries',
+    key = 'd',
+    action = function()
+      return self:dones()
     end,
   })
   menu:add_option({
