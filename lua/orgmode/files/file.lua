@@ -373,6 +373,11 @@ function OrgFile:apply_search(search, todo_only)
   if self:is_archive_file() then
     return {}
   end
+  
+  -- 1. 预先检查搜索术语中是否包含 age (不区分大小写)
+  -- 假设 search.term 是字符串，如果是 table，则需要遍历检查
+  local search_str = type(search.term) == "string" and search.term or ""
+  local needs_age = string.find(search_str:lower(), "age[<>=]") ~= nil
 
   -- 辅助函数：将 Org 时间戳字符串解析为 Unix 时间戳
   local function parse_org_date_to_ts(date_str)
@@ -403,21 +408,23 @@ function OrgFile:apply_search(search, todo_only)
 
     --- --- 核心逻辑：计算 AGE --- ---
     local age = -1
-    -- 1. 尝试从 properties 提取 CREATED
-    local created_str = properties["CREATED"] or properties["created"]
-    local target_ts = parse_org_date_to_ts(created_str)
+    if needs_age then
+      -- 1. 尝试从 properties 提取 CREATED
+      local created_str = properties["CREATED"] or properties["created"]
+      local target_ts = parse_org_date_to_ts(created_str)
 
-    -- 2. 如果没有 CREATED，尝试使用 SCHEDULED
-    if not target_ts and scheduled then
-      -- scheduled 通常已经是日期对象，调用 to_wrapped_string 获取字符串再解析
-      -- 或者如果 scheduled 对象有内置 ts 属性可以直接用
-      target_ts = parse_org_date_to_ts(scheduled:to_wrapped_string(true))
-    end
+      -- 2. 如果没有 CREATED，尝试使用 SCHEDULED
+      if not target_ts and scheduled then
+        -- scheduled 通常已经是日期对象，调用 to_wrapped_string 获取字符串再解析
+        -- 或者如果 scheduled 对象有内置 ts 属性可以直接用
+        target_ts = parse_org_date_to_ts(scheduled:to_wrapped_string(true))
+      end
 
-    -- 3. 计算天数差
-    if target_ts then
-      local diff = now_ts - target_ts
-      age = math.floor(diff / seconds_per_day)
+      -- 3. 计算天数差
+      if target_ts then
+        local diff = now_ts - target_ts
+        age = math.floor(diff / seconds_per_day)
+      end
     end
     --- --- --- --- --- --- --- --- ---
 
