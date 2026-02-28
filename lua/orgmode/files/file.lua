@@ -336,10 +336,57 @@ end
 ---@param search OrgSearch
 ---@param todo_only boolean
 ---@return OrgHeadline[]
+--function OrgFile:apply_search(search, todo_only)
+--  if self:is_archive_file() then
+--    return {}
+--  end
+
+--  return vim.tbl_filter(function(item)
+--    ---@cast item OrgHeadline
+--    if item:is_archived() or (todo_only and not item:is_todo()) then
+--      return false
+--    end
+
+--    local deadline = item:get_deadline_date()
+--    local scheduled = item:get_scheduled_date()
+--    local closed = item:get_closed_date()
+--    local properties = item:get_own_properties()
+--    local priority = item:get_priority()
+--    local level = item:get_level()
+
+--    return search:check({
+--      props = vim.tbl_extend('keep', {}, properties, {
+--        category = item:get_category(),
+--        deadline = deadline and deadline:to_wrapped_string(true),
+--        scheduled = scheduled and scheduled:to_wrapped_string(true),
+--        closed = closed and closed:to_wrapped_string(false),
+--        priority = priority,
+--        todo = item:get_todo() or '',
+--        level = level,
+--      }),
+--      tags = item:get_tags(),
+--      todo = item:get_todo() or '',
+--    })
+--  end, self:get_headlines())
+--end
 function OrgFile:apply_search(search, todo_only)
   if self:is_archive_file() then
     return {}
   end
+
+  -- 辅助函数：将 Org 时间戳字符串解析为 Unix 时间戳
+  local function parse_org_date_to_ts(date_str)
+    if not date_str then return nil end
+    -- 匹配 YYYY-MM-DD
+    local y, m, d = date_str:match("(%d%d%d%d)-(%d%d)-(%d%d)")
+    if y and m and d then
+      return os.time({year = tonumber(y), month = tonumber(m), day = tonumber(d)})
+    end
+    return nil
+  end
+
+  local now_ts = os.time()
+  local seconds_per_day = 86400
 
   return vim.tbl_filter(function(item)
     ---@cast item OrgHeadline
@@ -354,8 +401,30 @@ function OrgFile:apply_search(search, todo_only)
     local priority = item:get_priority()
     local level = item:get_level()
 
+    --- --- 核心逻辑：计算 AGE --- ---
+    local age = -1
+    -- 1. 尝试从 properties 提取 CREATED
+    local created_str = properties["CREATED"] or properties["created"]
+    local target_ts = parse_org_date_to_ts(created_str)
+
+    -- 2. 如果没有 CREATED，尝试使用 SCHEDULED
+    if not target_ts and scheduled then
+      -- scheduled 通常已经是日期对象，调用 to_wrapped_string 获取字符串再解析
+      -- 或者如果 scheduled 对象有内置 ts 属性可以直接用
+      target_ts = parse_org_date_to_ts(scheduled:to_wrapped_string(true))
+    end
+
+    -- 3. 计算天数差
+    if target_ts then
+      local diff = now_ts - target_ts
+      age = math.floor(diff / seconds_per_day)
+    end
+    --- --- --- --- --- --- --- --- ---
+
     return search:check({
-      props = vim.tbl_extend('keep', {}, properties, {
+      props = vim.tbl_extend('keep', {
+        age = age, -- 插入计算出的 AGE
+      }, properties, {
         category = item:get_category(),
         deadline = deadline and deadline:to_wrapped_string(true),
         scheduled = scheduled and scheduled:to_wrapped_string(true),
