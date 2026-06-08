@@ -253,6 +253,10 @@ function OrgAgendaType:render(bufnr, current_line)
   }))
 
   for _, agenda_day in ipairs(agenda_days) do
+    -- Skip empty days in year/month views
+    if (self.span == 'year' or self.span == 'month') and #agenda_day.agenda_items == 0 then
+      goto continue
+    end
     local is_today = agenda_day.day:is_today()
     local is_weekend = agenda_day.day:is_weekend()
     local add_highlight = is_today or is_weekend
@@ -276,6 +280,7 @@ function OrgAgendaType:render(bufnr, current_line)
         agendaView:add_line(self:_build_time_grid_line(agenda_item, agenda_day))
       end
     end
+    ::continue::
   end
 
   if self.show_clock_report then
