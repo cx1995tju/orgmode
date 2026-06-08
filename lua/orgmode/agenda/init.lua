@@ -108,8 +108,12 @@ function Agenda:dones(opts)
   return self:open_view('done', opts)
 end
 
-function Agenda:pauses(opts)
-  return self:open_view('pause', opts)
+function Agenda:waitings(opts)
+  return self:open_view('waiting', opts)
+end
+
+function Agenda:cancelleds(opts)
+  return self:open_view('cancelled', opts)
 end
 
 function Agenda:search()
@@ -215,10 +219,17 @@ function Agenda:_build_menu()
     end,
   })
   menu:add_option({
-    label = 'List of all Pause entries',
-    key = 'p',
+    label = 'List of all waiting entries',
+    key = 'w',
     action = function()
-      return self:pauses()
+      return self:waitings()
+    end,
+  })
+  menu:add_option({
+    label = 'List of all CANCELLD entries',
+    key = 'c',
+    action = function()
+      return self:cancelleds()
     end,
   })
   menu:add_option({

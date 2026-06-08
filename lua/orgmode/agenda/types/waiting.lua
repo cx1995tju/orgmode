@@ -12,13 +12,13 @@ function OrgAgendaDoneType:new(opts)
   return setmetatable(this, self)
 end
 
--- 2. 覆盖：返回状态为 PAUSE 的任务
+-- 2. 覆盖：返回状态为 WAITING 的任务
 function OrgAgendaDoneType:get_file_headlines(file)
   return vim.tbl_filter(function(headline)
     local todo_keyword, _, _ = headline:get_todo()
     local category = headline:get_category():lower()
 
-    if todo_keyword == 'PAUSE' then
+    if todo_keyword == 'WAITING' then
       return true
     end
 
@@ -29,7 +29,7 @@ end
 -- 3. 覆盖：更新 Header 描述
 function OrgAgendaDoneType:_get_header()
   if self.header then return self.header end
-  return 'Global list of PAUSE items'
+  return 'Global list of WAITING items'
 end
 
 return OrgAgendaDoneType
