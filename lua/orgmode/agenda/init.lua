@@ -205,40 +205,69 @@ function Agenda:_build_menu()
   })
 
   menu:add_option({
-    label = 'Agenda for current week or day',
+    label = 'WARNING',
+    key = 'W',
+    action = function()
+      return self:open_view('tags', { match_query = '+warning' })
+    end,
+  })
+
+  menu:add_option({
+    label = 'Agenda',
     key = 'a',
     action = function()
       return self:agenda()
     end,
   })
+
   menu:add_option({
-    label = 'List of all TODO entries',
+    label = 'NEXT',
+    key = 'n',
+    action = function()
+      return self:open_view('tags', { match_query = '/NEXT' })
+    end,
+  })
+
+  menu:add_option({
+    label = 'TODO list',
     key = 't',
     action = function()
       return self:todos()
     end,
   })
+
   menu:add_option({
-    label = 'List of all waiting entries',
+    label = 'work in someday',
+    key = 's',
+    action = function()
+      return self:open_view('tags', { match_query = '+someday' })
+    end,
+  })
+
+  menu:add_option({
+    label = 'WAITING works',
     key = 'w',
     action = function()
       return self:waitings()
     end,
   })
+
   menu:add_option({
-    label = 'List of all CANCELLD entries',
+    label = 'cancelld',
     key = 'c',
     action = function()
       return self:cancelleds()
     end,
   })
+
   menu:add_option({
-    label = 'List of all DONE entries',
+    label = 'done',
     key = 'd',
     action = function()
       return self:dones()
     end,
   })
+
   menu:add_option({
     label = 'Match a TAGS/PROP/TODO query',
     key = 'm',
@@ -246,6 +275,7 @@ function Agenda:_build_menu()
       return self:tags()
     end,
   })
+
   menu:add_option({
     label = 'Like m, but only TODO entries',
     key = 'M',
@@ -253,11 +283,20 @@ function Agenda:_build_menu()
       return self:tags_todo()
     end,
   })
+
   menu:add_option({
     label = 'Search for keywords',
-    key = 's',
+    key = 'S',
     action = function()
       return self:search()
+    end,
+  })
+
+  menu:add_option({
+    label = 'goals',
+    key = 'g',
+    action = function()
+      return self:open_view('tags_not_done', { match_query = '+goal' })
     end,
   })
 

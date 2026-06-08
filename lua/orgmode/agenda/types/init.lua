@@ -8,7 +8,7 @@
 ---@field redraw? fun(self: OrgAgendaViewType): OrgPromise<OrgAgendaViewType>
 ---@field redo? fun(self: OrgAgendaViewType): OrgPromise<OrgAgendaViewType>
 
----@alias OrgAgendaTypes 'agenda' | 'todo' | 'waiting' | 'tags' | 'tags_todo' | 'search'
+---@alias OrgAgendaTypes 'agenda' | 'todo' | 'waiting' | 'tags' | 'tags_todo' | 'tags_not_done' | 'search'
 return {
   agenda = require('orgmode.agenda.types.agenda'),
 
@@ -19,5 +19,6 @@ return {
 
   tags = require('orgmode.agenda.types.tags'),
   tags_todo = require('orgmode.agenda.types.tags_todo'),
+  tags_not_done = require('orgmode.agenda.types.tags_not_done'),
   search = require('orgmode.agenda.types.search'),
 }
