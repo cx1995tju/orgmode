@@ -373,7 +373,22 @@ function OrgFile:apply_search(search, todo_only)
   if self:is_archive_file() then
     return {}
   end
-  
+
+  -- Fast path: todo-only query (e.g. "/NEXT") with no tag/property conditions
+  if #search.or_items == 0 and search.todo_search then
+    return vim.tbl_filter(function(item)
+      if item:is_archived() then
+        return false
+      end
+      if todo_only and not item:is_todo() then
+        return false
+      end
+      return search.todo_search:match({
+        todo = item:get_todo() or '',
+      })
+    end, self:get_headlines())
+  end
+
   -- 1. 预先检查搜索术语中是否包含 age (不区分大小写)
   -- 假设 search.term 是字符串，如果是 table，则需要遍历检查
   local search_str = type(search.term) == "string" and search.term or ""

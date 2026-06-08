@@ -340,7 +340,7 @@ function OrgFiles:ensure_loaded()
   if self.load_state == 'loaded' then
     return true
   end
-  vim.wait(5000, function()
+  vim.wait(20000, function()
     return self.load_state == 'loaded'
   end, 5)
 end

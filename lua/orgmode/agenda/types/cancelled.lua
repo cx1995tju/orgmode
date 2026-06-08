@@ -16,14 +16,12 @@ end
 function OrgAgendaDoneType:get_file_headlines(file)
   return vim.tbl_filter(function(headline)
     local todo_keyword, _, _ = headline:get_todo()
-    local category = headline:get_category():lower()
-
-    if todo_keyword == 'CANCELLED' then
-      return true
-    end
-
-    return false
+    return todo_keyword == 'CANCELLED'
   end, file:get_headlines())
+end
+
+function OrgAgendaDoneType:_headline_matches_type_filter(headline)
+  return headline:get_todo() == 'CANCELLED'
 end
 
 -- 3. 覆盖：更新 Header 描述

@@ -541,7 +541,7 @@ function OrgAgendaType:_build_line(agenda_item, metadata)
   end
   line:add_token(AgendaLineToken:new({
     content = headline:get_title(),
-    add_markup_to_headline = headline,
+    add_markup_to_headline = rawget(headline, '_data') == nil and headline or nil,
   }))
   if not self.remove_tags and #headline:get_tags() > 0 then
     local tags_string = headline:tags_to_string()
@@ -569,13 +569,27 @@ function OrgAgendaType:_get_agenda_days()
   local agenda_days = {}
 
   local headline_dates = {}
-  for _, orgfile in ipairs(self.files:all()) do
-    for _, headline in ipairs(orgfile:get_opened_headlines()) do
-      for _, headline_date in ipairs(headline:get_valid_dates_for_agenda()) do
-        table.insert(headline_dates, {
-          headline_date = headline_date,
-          headline = headline,
-        })
+  local index = self.files.index
+  if index and index.data then
+    for _, headline in ipairs(index:get_all_headlines()) do
+      if not headline:is_archived() then
+        for _, headline_date in ipairs(headline:get_valid_dates_for_agenda()) do
+          table.insert(headline_dates, {
+            headline_date = headline_date,
+            headline = headline,
+          })
+        end
+      end
+    end
+  else
+    for _, orgfile in ipairs(self.files:all()) do
+      for _, headline in ipairs(orgfile:get_opened_headlines()) do
+        for _, headline_date in ipairs(headline:get_valid_dates_for_agenda()) do
+          table.insert(headline_dates, {
+            headline_date = headline_date,
+            headline = headline,
+          })
+        end
       end
     end
   end

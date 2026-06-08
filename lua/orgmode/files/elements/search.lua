@@ -171,7 +171,7 @@ end
 ---@param item OrgSearchable
 ---@return boolean
 function Search:check(item)
-  local ors_match = false
+  local ors_match = #self.or_items == 0
   for _, or_item in ipairs(self.or_items) do
     if or_item:match(item) then
       ors_match = true

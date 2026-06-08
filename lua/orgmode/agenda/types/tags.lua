@@ -131,4 +131,86 @@ function OrgAgendaTagsType:redraw()
   return self:get_tags()
 end
 
+---@param headline OrgIndexedHeadline
+---@return boolean
+function OrgAgendaTagsType:_index_headline_matches(headline)
+  if headline:is_archived() then
+    return false
+  end
+  if self.todo_only and not headline:is_todo() then
+    return false
+  end
+
+  if not self._cached_search or self._cached_search.term ~= self.match_query then
+    self._cached_search = Search:new(self.match_query)
+  end
+
+  if self._cached_search then
+    local ok = self._cached_search:check({
+      props = headline:build_search_props(),
+      tags = headline:get_tags(),
+      todo = headline:get_todo() or '',
+    })
+    if not ok then
+      return false
+    end
+  end
+
+  if not self:_matches_filters(headline) then
+    return false
+  end
+
+  if self.todo_ignore_deadlines then
+    local deadline_date = headline:get_deadline_date()
+    if deadline_date then
+      if self.todo_ignore_deadlines == 'all' then
+        return false
+      end
+      if self.todo_ignore_deadlines == 'near' then
+        local diff = deadline_date:diff(Date.now(), 'day')
+        if diff <= config.org_deadline_warning_days then
+          return false
+        end
+      end
+      if self.todo_ignore_deadlines == 'far' then
+        local diff = deadline_date:diff(Date.now(), 'day')
+        if diff > config.org_deadline_warning_days then
+          return false
+        end
+      end
+      if self.todo_ignore_deadlines == 'past' then
+        if deadline_date:is_same_or_before(Date.today(), 'day') then
+          return false
+        end
+      end
+      if self.todo_ignore_deadlines == 'future' then
+        if deadline_date:is_after(Date.today(), 'day') then
+          return false
+        end
+      end
+    end
+  end
+
+  if self.todo_ignore_scheduled then
+    local scheduled_date = headline:get_scheduled_date()
+    if scheduled_date then
+      if self.todo_ignore_scheduled == 'all' then
+        return false
+      end
+      if self.todo_ignore_scheduled == 'past' then
+        if scheduled_date:is_same_or_before(Date.today(), 'day') then
+          return false
+        end
+      end
+      if self.todo_ignore_scheduled == 'future' then
+        if not scheduled_date:is_after(Date.today(), 'day') then
+          return false
+        end
+      end
+    end
+  end
+
+  return true
+end
+
 return OrgAgendaTagsType

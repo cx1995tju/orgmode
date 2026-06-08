@@ -661,6 +661,14 @@ function Agenda:_remote_edit(opts)
 
   update:next(function(updated_headline)
     ---@cast updated_headline OrgHeadline
+    -- Rebuild index from buffer so redo shows current state
+    if self.files.index and updated_headline then
+      local bufnr = updated_headline.file:bufnr()
+      if bufnr > 0 then
+        local buf_lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+        self.files.index:rebuild_file(updated_headline.file.filename, buf_lines)
+      end
+    end
     if opts.redo then
       return self:redo('remote_edit', true)
     end

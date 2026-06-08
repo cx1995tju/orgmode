@@ -164,7 +164,7 @@ function OrgAgendaTodosType:_build_line(headline, metadata)
   end
   line:add_token(AgendaLineToken:new({
     content = headline:get_title(),
-    add_markup_to_headline = headline,
+    add_markup_to_headline = rawget(headline, '_data') == nil and headline or nil,
   }))
   if not self.remove_tags and #headline:get_tags() > 0 then
     local tags_string = headline:tags_to_string()
@@ -212,6 +212,24 @@ function OrgAgendaTodosType:_get_headlines()
   local items = {}
   local category_length = 0
 
+  if self.files.index then
+    local all_headlines = self.files.index:get_all_headlines()
+    if all_headlines and #all_headlines > 0 then
+      local i = 0
+      for _, headline in ipairs(all_headlines) do
+        if self:_index_headline_matches(headline) then
+          category_length = math.max(category_length, vim.api.nvim_strwidth(headline:get_category()))
+          i = i + 1
+          ---@diagnostic disable-next-line: inject-field
+          headline.index = i
+          table.insert(items, headline)
+        end
+      end
+      self:_sort(items)
+      return items, category_length + 1
+    end
+  end
+
   for _, orgfile in ipairs(self.files:all()) do
     local headlines = self:get_file_headlines(orgfile)
     for i, headline in ipairs(headlines) do
@@ -226,6 +244,27 @@ function OrgAgendaTodosType:_get_headlines()
 
   self:_sort(items)
   return items, category_length + 1
+end
+
+---@param headline OrgHeadline|OrgIndexedHeadline
+---@return boolean
+function OrgAgendaTodosType:_index_headline_matches(headline)
+  if headline:is_archived() then
+    return false
+  end
+  if self.todo_only and not headline:is_todo() then
+    return false
+  end
+  if not self:_headline_matches_type_filter(headline) then
+    return false
+  end
+  return self:_matches_filters(headline)
+end
+
+---@param headline OrgHeadline|OrgIndexedHeadline
+---@return boolean
+function OrgAgendaTodosType:_headline_matches_type_filter(headline)
+  return true
 end
 
 function OrgAgendaTodosType:_matches_filters(headline)

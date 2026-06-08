@@ -98,6 +98,10 @@ local build = function(orgmode)
     indent_mode = function()
       require('orgmode.ui.virtual_indent').toggle_buffer_indent_mode()
     end,
+
+    rebuild_index = function()
+      orgmode:rebuild_index()
+    end,
   }
 
   _G.Org = OrgGlobal

@@ -1,0 +1,386 @@
+local utils = require('orgmode.utils')
+local config = require('orgmode.config')
+local IndexedHeadline = require('orgmode.files.indexed_headline')
+
+---@class OrgIndex
+---@field path string
+---@field data table|nil
+local OrgIndex = {}
+OrgIndex.__index = OrgIndex
+
+function OrgIndex:new()
+  return setmetatable({
+    path = vim.fn.stdpath('cache') .. '/orgmode/agenda_index.json',
+    data = nil,
+  }, self)
+end
+
+---@return table|nil
+function OrgIndex:load()
+  if self.data then
+    return self.data
+  end
+
+  local f = io.open(self.path, 'r')
+  if not f then
+    return nil
+  end
+  local content = f:read('*a')
+  f:close()
+
+  local ok, data = pcall(vim.json.decode, content)
+  if not ok or not data or data.version ~= 1 then
+    return nil
+  end
+
+  self.data = data
+  return data
+end
+
+function OrgIndex:save()
+  if not self.data then
+    return
+  end
+  local dir = vim.fn.fnamemodify(self.path, ':h')
+  vim.fn.mkdir(dir, 'p')
+  local ok, json = pcall(vim.json.encode, self.data)
+  if not ok then
+    return
+  end
+  local f = io.open(self.path, 'w')
+  if f then
+    f:write(json)
+    f:close()
+  end
+end
+
+function OrgIndex:build_or_load(file_paths)
+  local todo_lookup = self:_build_todo_lookup()
+
+  local existing = self:load()
+  if existing then
+    self:_update_existing(existing, file_paths, todo_lookup)
+    self:save()
+    return existing
+  end
+
+  return self:build(file_paths, todo_lookup)
+end
+
+---@param file_paths string[]
+---@param todo_lookup? table<string, string>
+function OrgIndex:build(file_paths, todo_lookup)
+  todo_lookup = todo_lookup or self:_build_todo_lookup()
+  self.data = { version = 1, files = {} }
+
+  for _, filepath in ipairs(file_paths) do
+    if not filepath:match('%.org_archive$') then
+      self.data.files[filepath] = self:_parse_file(filepath, todo_lookup)
+    end
+  end
+
+  self:save()
+  return self.data
+end
+
+function OrgIndex:rebuild_file(filename, lines)
+  if not self.data then
+    return
+  end
+  local todo_lookup = self:_build_todo_lookup()
+  local old_mtime = self.data.files[filename] and self.data.files[filename].mtime or 0
+  if lines then
+    local file_data = self:_parse_lines(lines, todo_lookup, filename)
+    file_data.mtime = old_mtime
+    self.data.files[filename] = file_data
+  else
+    self.data.files[filename] = self:_parse_file(filename, todo_lookup)
+    self:save()
+  end
+end
+
+function OrgIndex:remove_file(filename)
+  if not self.data then
+    return
+  end
+  self.data.files[filename] = nil
+  self:save()
+end
+
+---@return OrgIndexedHeadline[]
+function OrgIndex:get_all_headlines()
+  if not self.data then
+    return {}
+  end
+  local result = {}
+  local file_list = vim.tbl_keys(self.data.files)
+  table.sort(file_list)
+  for i, filepath in ipairs(file_list) do
+    local file_data = self.data.files[filepath]
+    file_data._index = i
+    for _, hl in ipairs(file_data.headlines) do
+      table.insert(result, IndexedHeadline:new(hl, filepath, file_data))
+    end
+  end
+  return result
+end
+
+---@private
+function OrgIndex:_build_todo_lookup()
+  local todo_keywords = config:get_todo_keywords()
+  local lookup = {}
+  for _, kw in pairs(todo_keywords:keys()) do
+    lookup[kw.value] = kw.type
+  end
+  return lookup
+end
+
+---@private
+function OrgIndex:_update_existing(existing, file_paths, todo_lookup)
+  local path_set = {}
+  for _, p in ipairs(file_paths) do
+    if not p:match('%.org_archive$') then
+      path_set[p] = true
+      local file_data = existing.files[p]
+      local stat = vim.uv.fs_stat(p)
+      local mtime = stat and stat.mtime.sec or 0
+      if not file_data or file_data.mtime ~= mtime then
+        existing.files[p] = self:_parse_file(p, todo_lookup)
+      end
+    end
+  end
+  for filepath, _ in pairs(existing.files) do
+    if not path_set[filepath] then
+      existing.files[filepath] = nil
+    end
+  end
+end
+
+---@private
+---@param filepath string
+---@param todo_lookup table<string, string>
+---@return table
+function OrgIndex:_parse_file(filepath, todo_lookup)
+  local f = io.open(filepath, 'r')
+  if not f then
+    return { mtime = 0, category = '', filetags = {}, headlines = {} }
+  end
+
+  local stat = vim.uv.fs_stat(filepath)
+  local mtime = stat and stat.mtime.sec or 0
+  local lines = {}
+  for line in f:lines() do
+    table.insert(lines, line)
+  end
+  f:close()
+
+  local result = self:_parse_lines(lines, todo_lookup, filepath)
+  result.mtime = mtime
+  return result
+end
+
+---@private
+---@param lines string[]
+---@param todo_lookup table<string, string>
+---@param filepath? string
+---@return table
+function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
+  local file_category = filepath and filepath:match('([^/]+)%.org$') or ''
+  local file_tags = {}
+  local headlines = {}
+
+  local in_properties = false
+  local in_block = false
+  local current_headline = nil
+  local current_properties = {}
+  local tag_stack = {}
+
+  for line_nr, line in ipairs(lines) do
+    if line:match('^#+BEGIN_') then
+      in_block = true
+    elseif line:match('^#+END_') then
+      in_block = false
+    end
+
+    if in_block then
+      goto continue
+    end
+
+    local cat = line:match('^%s*#+CATEGORY:%s*(.-)%s*$')
+    if cat then
+      file_category = cat
+      goto continue
+    end
+
+    local ftags = line:match('^%s*#+FILETAGS:%s*(.-)%s*$')
+    if ftags then
+      file_tags = utils.parse_tags_string(ftags)
+      goto continue
+    end
+
+    local stars, rest = line:match('^(%*+)%s+(.*)')
+    if stars then
+      if current_headline then
+        current_headline.properties = current_properties
+        table.insert(headlines, current_headline)
+      end
+
+      local level = #stars
+      local todo, todo_type, title, priority, tags = self:_parse_headline_line(rest, todo_lookup)
+
+      while #tag_stack > 0 and tag_stack[#tag_stack].level >= level do
+        table.remove(tag_stack)
+      end
+
+      local all_tags_map = {}
+      for _, t in ipairs(file_tags) do
+        all_tags_map[t] = true
+      end
+      for _, entry in ipairs(tag_stack) do
+        for _, t in ipairs(entry.tags) do
+          all_tags_map[t] = true
+        end
+      end
+      local own_tags_list = {}
+      for _, t in ipairs(tags) do
+        all_tags_map[t] = true
+        own_tags_list[t] = true
+      end
+
+      current_properties = {}
+      current_headline = {
+        line = line_nr,
+        level = level,
+        todo = todo,
+        todo_type = todo_type,
+        title = title,
+        priority = priority,
+        tags = vim.tbl_keys(all_tags_map),
+        own_tags = vim.tbl_keys(own_tags_list),
+        category = file_category,
+        properties = {},
+        dates = {},
+        active_dates = {},
+        archived = all_tags_map['ARCHIVE'] ~= nil,
+      }
+
+      table.insert(tag_stack, { level = level, tags = vim.tbl_keys(own_tags_list) })
+      in_properties = false
+      self:_extract_active_dates(rest, current_headline.active_dates)
+      goto continue
+    end
+
+    if not current_headline then
+      goto continue
+    end
+
+    local deadline = line:match('^%s*DEADLINE:%s*(<[^>]+>)')
+    if deadline then
+      current_headline.dates.DEADLINE = deadline
+      goto continue
+    end
+
+    local scheduled = line:match('^%s*SCHEDULED:%s*(<[^>]+>)')
+    if scheduled then
+      current_headline.dates.SCHEDULED = scheduled
+      goto continue
+    end
+
+    local closed = line:match('^%s*CLOSED:%s*(%[[^%]]+%])')
+    if closed then
+      current_headline.dates.CLOSED = closed
+      goto continue
+    end
+
+    if line:match('^%s*:PROPERTIES:') then
+      in_properties = true
+      goto continue
+    elseif in_properties and line:match('^%s*:END:') then
+      in_properties = false
+      goto continue
+    elseif in_properties then
+      local key, val = line:match('^%s*:(%S+):%s*(.-)%s*$')
+      if key and val then
+        current_properties[key:upper()] = val
+        if key:upper() == 'CATEGORY' then
+          current_headline.category = val
+        end
+      end
+    else
+      self:_extract_active_dates(line, current_headline.active_dates)
+    end
+
+    ::continue::
+  end
+
+  if current_headline then
+    current_headline.properties = current_properties
+    table.insert(headlines, current_headline)
+  end
+
+  return {
+    category = file_category,
+    filetags = file_tags,
+    headlines = headlines,
+  }
+end
+
+---@private
+function OrgIndex:_extract_active_dates(line, result)
+  local i = 1
+  while i <= #line do
+    local s, e = line:find('<(%d%d%d%d%-%d%d%-%d%d[^>]-)>', i)
+    if not s then
+      break
+    end
+    local after = line:sub(e + 1)
+    local rs = after:find('^%-%-%s*<%d%d%d%d%-%d%d%-%d%d')
+    if rs then
+      local full_e = after:find('>', rs)
+      if full_e then
+        table.insert(result, line:sub(s, e + full_e))
+        i = e + full_e + 1
+      else
+        table.insert(result, line:sub(s, e))
+        i = e + 1
+      end
+    else
+      table.insert(result, line:sub(s, e))
+      i = e + 1
+    end
+  end
+end
+
+---@private
+function OrgIndex:_parse_headline_line(rest, todo_lookup)
+  local tags = {}
+  local title = rest
+
+  local tag_match = title:match('%s+:([%w_@#%%:]+):%s*$')
+  if tag_match then
+    tags = utils.parse_tags_string(':' .. tag_match .. ':')
+    title = title:gsub('%s+:[%w_@#%%:]+:%s*$', '')
+  end
+
+  local first_word = title:match('^(%S+)')
+  local todo = nil
+  local todo_type = nil
+  if first_word and todo_lookup[first_word] then
+    todo = first_word
+    todo_type = todo_lookup[first_word]
+    title = title:sub(#first_word + 2)
+  end
+
+  local prio = title:match('^%s*%[#([ABC])%]')
+  local priority = ''
+  if prio then
+    priority = prio
+    title = title:gsub('^%s*%#[^%]]+%]', '')
+  end
+
+  title = title:match('^%s*(.-)%s*$') or ''
+
+  return todo, todo_type, title, priority, tags
+end
+
+return OrgIndex

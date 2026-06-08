@@ -58,7 +58,10 @@ function Org:init()
     :new({
       paths = require('orgmode.config').org_agenda_files,
     })
-    :load_sync(true, 20000)
+  local Index = require('orgmode.files.index')
+  self.files.index = Index:new()
+  self.files.index:build_or_load(self.files:_files(true))
+  self.files:load()
   self.links = require('orgmode.org.links'):new({ files = self.files })
   self.agenda = require('orgmode.agenda'):new({
     files = self.files,
@@ -88,7 +91,26 @@ end
 ---@param file? string
 function Org:reload(file)
   self:init()
+  if self.files.index and file then
+    self.files.index:rebuild_file(file)
+  end
   return self.files:reload(file)
+end
+
+function Org:rebuild_index()
+  self:init()
+  if not self.files.index then
+    return
+  end
+  local Index = require('orgmode.files.index')
+  self.files.index = Index:new()
+  self.files.index:build(self.files:_files(true))
+  local utils = require('orgmode.utils')
+  local count = 0
+  for _ in pairs(self.files.index.data.files) do
+    count = count + 1
+  end
+  utils.echo_info(('Index rebuilt: %d files'):format(count))
 end
 
 function Org:setup_autocmds()
