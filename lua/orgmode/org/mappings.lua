@@ -907,7 +907,22 @@ function OrgMappings:open_at_point()
   local link = OrgHyperlink.at_cursor()
 
   if link then
-    return self.links:follow(link.url:to_string())
+    local url = link.url:to_string()
+    local uuid, target = url:match("^id:(.-)::(.+)$")
+
+    if uuid and target then
+      -- 如果匹配成功，先执行跳转到 UUID 对应的文件
+      self.links:follow("id:" .. uuid)
+
+      -- 使用 schedule 确保在 follow 切换 buffer 后执行搜索
+      vim.schedule(function()
+        self.links:follow(target)
+      end)
+      return
+    else
+      -- 如果不是带 target 的格式，按原样执行
+      return self.links:follow(url)
+    end
   end
 
   local date = self:_get_date_under_cursor()
