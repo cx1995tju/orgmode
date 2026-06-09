@@ -27,6 +27,27 @@ function OrgLinkId:follow(link)
     return false
   end
 
+  if self.files.index then
+    local filepath, line_nr = self.files.index:find_by_property('id', id)
+    if not filepath then
+      utils.echo_warning(string.format('No headline found with id: %s', id))
+      return true
+    end
+    local file = self.files:load_file_sync(filepath)
+    if not file then
+      return false
+    end
+    if line_nr then
+      for _, headline in ipairs(file:get_headlines()) do
+        if headline:get_range().start_line == line_nr then
+          utils.goto_headline(headline)
+          return true
+        end
+      end
+    end
+    return link_utils.goto_file(file)
+  end
+
   local files = self.files:find_files_with_property('id', id)
   if #files > 0 then
     if #files > 1 then

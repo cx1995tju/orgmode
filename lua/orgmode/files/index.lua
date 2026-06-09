@@ -29,7 +29,7 @@ function OrgIndex:load()
   f:close()
 
   local ok, data = pcall(vim.json.decode, content)
-  if not ok or not data or data.version ~= 2 then
+  if not ok or not data or data.version ~= 3 then
     return nil
   end
 
@@ -71,7 +71,7 @@ end
 ---@param todo_lookup? table<string, string>
 function OrgIndex:build(file_paths, todo_lookup)
   todo_lookup = todo_lookup or self:_build_todo_lookup()
-  self.data = { version = 2, files = {} }
+  self.data = { version = 3, files = {} }
 
   for _, filepath in ipairs(file_paths) do
     if not filepath:match('%.org_archive$') then
@@ -133,6 +133,30 @@ function OrgIndex:find_clocked()
   for filepath, file_data in pairs(self.data.files) do
     for _, hl in ipairs(file_data.headlines) do
       if hl.is_clocked then
+        return filepath, hl.line
+      end
+    end
+  end
+  return nil
+end
+
+---@param property_name string
+---@param term string
+---@return string|nil, number|nil  filepath, line_nr (nil line_nr means file-level property)
+function OrgIndex:find_by_property(property_name, term)
+  if not self.data then
+    return nil
+  end
+  local key = property_name:upper()
+  local term_lower = term:lower()
+  for filepath, file_data in pairs(self.data.files) do
+    if file_data.properties and file_data.properties[key]
+      and file_data.properties[key]:lower() == term_lower then
+      return filepath, nil
+    end
+    for _, hl in ipairs(file_data.headlines) do
+      local val = hl.properties and hl.properties[key]
+      if val and val:lower() == term_lower then
         return filepath, hl.line
       end
     end
@@ -202,9 +226,11 @@ end
 function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
   local file_category = filepath and filepath:match('([^/]+)%.org$') or ''
   local file_tags = {}
+  local file_properties = {}
   local headlines = {}
 
   local in_properties = false
+  local in_file_properties = false
   local in_logbook = false
   local in_block = false
   local current_headline = nil
@@ -232,6 +258,23 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
     if ftags then
       file_tags = utils.parse_tags_string(ftags)
       goto continue
+    end
+
+    -- File-level properties drawer (before first headline)
+    if not current_headline then
+      if line:match('^%s*:PROPERTIES:') then
+        in_file_properties = true
+        goto continue
+      elseif in_file_properties and line:match('^%s*:END:') then
+        in_file_properties = false
+        goto continue
+      elseif in_file_properties then
+        local key, val = line:match('^%s*:(%S+):%s*(.-)%s*$')
+        if key and val then
+          file_properties[key:upper()] = val
+        end
+        goto continue
+      end
     end
 
     local stars, rest = line:match('^(%*+)%s+(.*)')
@@ -350,6 +393,7 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
   return {
     category = file_category,
     filetags = file_tags,
+    properties = file_properties,
     headlines = headlines,
   }
 end
