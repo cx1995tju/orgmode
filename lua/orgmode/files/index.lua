@@ -29,7 +29,7 @@ function OrgIndex:load()
   f:close()
 
   local ok, data = pcall(vim.json.decode, content)
-  if not ok or not data or data.version ~= 1 then
+  if not ok or not data or data.version ~= 2 then
     return nil
   end
 
@@ -71,7 +71,7 @@ end
 ---@param todo_lookup? table<string, string>
 function OrgIndex:build(file_paths, todo_lookup)
   todo_lookup = todo_lookup or self:_build_todo_lookup()
-  self.data = { version = 1, files = {} }
+  self.data = { version = 2, files = {} }
 
   for _, filepath in ipairs(file_paths) do
     if not filepath:match('%.org_archive$') then
@@ -123,6 +123,21 @@ function OrgIndex:get_all_headlines()
     end
   end
   return result
+end
+
+---@return string|nil, number|nil
+function OrgIndex:find_clocked()
+  if not self.data then
+    return nil
+  end
+  for filepath, file_data in pairs(self.data.files) do
+    for _, hl in ipairs(file_data.headlines) do
+      if hl.is_clocked then
+        return filepath, hl.line
+      end
+    end
+  end
+  return nil
 end
 
 ---@private
@@ -190,6 +205,7 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
   local headlines = {}
 
   local in_properties = false
+  local in_logbook = false
   local in_block = false
   local current_headline = nil
   local current_properties = {}
@@ -261,11 +277,13 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
         properties = {},
         dates = {},
         active_dates = {},
+        is_clocked = false,
         archived = all_tags_map['ARCHIVE'] ~= nil,
       }
 
       table.insert(tag_stack, { level = level, tags = vim.tbl_keys(own_tags_list) })
       in_properties = false
+      in_logbook = false
       self:_extract_active_dates(rest, current_headline.active_dates)
       goto continue
     end
@@ -295,8 +313,14 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
     if line:match('^%s*:PROPERTIES:') then
       in_properties = true
       goto continue
+    elseif line:match('^%s*:LOGBOOK:') then
+      in_logbook = true
+      goto continue
     elseif in_properties and line:match('^%s*:END:') then
       in_properties = false
+      goto continue
+    elseif in_logbook and line:match('^%s*:END:') then
+      in_logbook = false
       goto continue
     elseif in_properties then
       local key, val = line:match('^%s*:(%S+):%s*(.-)%s*$')
@@ -305,6 +329,11 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
         if key:upper() == 'CATEGORY' then
           current_headline.category = val
         end
+      end
+    elseif in_logbook then
+      local clock_rest = line:match('^%s*CLOCK:%s*(.*)')
+      if clock_rest and not clock_rest:match('%-%-') then
+        current_headline.is_clocked = true
       end
     else
       self:_extract_active_dates(line, current_headline.active_dates)

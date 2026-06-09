@@ -126,7 +126,22 @@ function OrgFiles:unload()
 end
 
 function OrgFiles:get_clocked_headline()
-  -- TODO: Optimize
+  if self.index then
+    local filepath, line_nr = self.index:find_clocked()
+    if not filepath then
+      return nil
+    end
+    local file = self:load_file_sync(filepath)
+    if not file then
+      return nil
+    end
+    for _, headline in ipairs(file:get_headlines()) do
+      if headline:get_range().start_line == line_nr then
+        return headline
+      end
+    end
+    return nil
+  end
   for _, file in ipairs(self:all()) do
     for _, headline in ipairs(file:get_headlines()) do
       if headline:is_clocked_in() then

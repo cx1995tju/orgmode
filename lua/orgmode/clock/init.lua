@@ -28,6 +28,10 @@ function Clock:init()
 end
 
 function Clock:update_clocked_headline()
+  if self.clocked_headline and self.clocked_headline:is_clocked_in() then
+    return
+  end
+  self.clocked_headline = nil
   local last_clocked_headline = self.files:get_clocked_headline()
   if last_clocked_headline and last_clocked_headline:is_clocked_in() then
     self.clocked_headline = last_clocked_headline

@@ -121,7 +121,7 @@ function IndexedHeadline:is_done()
 end
 
 function IndexedHeadline:is_clocked_in()
-  return false
+  return self._data.is_clocked == true
 end
 
 function IndexedHeadline:has_tag(tag)
