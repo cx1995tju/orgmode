@@ -50,15 +50,35 @@ end
 function ClockReport:generate_report()
   local total_duration = 0
   local files_with_clocks = {}
-  for _, orgfile in ipairs(self.files:all()) do
-    local file_clocks = self:_get_clock_report_for_file(orgfile)
-    if #file_clocks.headlines > 0 then
-      total_duration = total_duration + file_clocks.total_duration.minutes
-      table.insert(files_with_clocks, {
-        name = orgfile:get_category() .. '.org',
-        total_duration = file_clocks.total_duration,
-        headlines = file_clocks.headlines,
-      })
+
+  local clocked_map = self.files.index and self.files.index:get_clocked_headlines() or nil
+
+  if clocked_map and next(clocked_map) then
+    for filepath, line_nrs in pairs(clocked_map) do
+      local orgfile = self.files:load_file_sync(filepath)
+      if orgfile then
+        local file_clocks = self:_get_clock_report_for_file(orgfile, line_nrs)
+        if #file_clocks.headlines > 0 then
+          total_duration = total_duration + file_clocks.total_duration.minutes
+          table.insert(files_with_clocks, {
+            name = orgfile:get_category() .. '.org',
+            total_duration = file_clocks.total_duration,
+            headlines = file_clocks.headlines,
+          })
+        end
+      end
+    end
+  elseif not clocked_map then
+    for _, orgfile in ipairs(self.files:all()) do
+      local file_clocks = self:_get_clock_report_for_file(orgfile)
+      if #file_clocks.headlines > 0 then
+        total_duration = total_duration + file_clocks.total_duration.minutes
+        table.insert(files_with_clocks, {
+          name = orgfile:get_category() .. '.org',
+          total_duration = file_clocks.total_duration,
+          headlines = file_clocks.headlines,
+        })
+      end
     end
   end
 
@@ -70,16 +90,37 @@ end
 
 ---@private
 ---@param orgfile OrgFile
-function ClockReport:_get_clock_report_for_file(orgfile)
+---@param line_nrs? number[]  when provided, only check these headline lines
+function ClockReport:_get_clock_report_for_file(orgfile, line_nrs)
   local total_duration = 0
   local headlines = {}
-  for _, headline in ipairs(orgfile:get_headlines()) do
-    local logbook = headline:get_logbook()
-    if logbook then
-      local minutes = logbook:get_total_minutes(self.from, self.to)
-      if minutes > 0 then
-        table.insert(headlines, headline)
-        total_duration = total_duration + minutes
+
+  if line_nrs then
+    local line_set = {}
+    for _, ln in ipairs(line_nrs) do
+      line_set[ln] = true
+    end
+    for _, headline in ipairs(orgfile:get_headlines()) do
+      if line_set[headline:get_range().start_line] then
+        local logbook = headline:get_logbook()
+        if logbook then
+          local minutes = logbook:get_total_minutes(self.from, self.to)
+          if minutes > 0 then
+            table.insert(headlines, headline)
+            total_duration = total_duration + minutes
+          end
+        end
+      end
+    end
+  else
+    for _, headline in ipairs(orgfile:get_headlines()) do
+      local logbook = headline:get_logbook()
+      if logbook then
+        local minutes = logbook:get_total_minutes(self.from, self.to)
+        if minutes > 0 then
+          table.insert(headlines, headline)
+          total_duration = total_duration + minutes
+        end
       end
     end
   end

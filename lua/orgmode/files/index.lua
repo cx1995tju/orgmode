@@ -140,6 +140,25 @@ function OrgIndex:find_clocked()
   return nil
 end
 
+---@return table<string, number[]>  filepath -> list of line numbers with clocks
+function OrgIndex:get_clocked_headlines()
+  if not self.data then
+    return {}
+  end
+  local result = {}
+  for filepath, file_data in pairs(self.data.files) do
+    for _, hl in ipairs(file_data.headlines) do
+      if hl.has_clocks then
+        if not result[filepath] then
+          result[filepath] = {}
+        end
+        table.insert(result[filepath], hl.line)
+      end
+    end
+  end
+  return result
+end
+
 ---@param property_name string
 ---@param term string
 ---@return string|nil, number|nil  filepath, line_nr (nil line_nr means file-level property)
@@ -321,6 +340,7 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
         dates = {},
         active_dates = {},
         is_clocked = false,
+        has_clocks = false,
         archived = all_tags_map['ARCHIVE'] ~= nil,
       }
 
@@ -375,8 +395,11 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
       end
     elseif in_logbook then
       local clock_rest = line:match('^%s*CLOCK:%s*(.*)')
-      if clock_rest and not clock_rest:match('%-%-') then
-        current_headline.is_clocked = true
+      if clock_rest then
+        current_headline.has_clocks = true
+        if not clock_rest:match('%-%-') then
+          current_headline.is_clocked = true
+        end
       end
     else
       self:_extract_active_dates(line, current_headline.active_dates)
