@@ -6,7 +6,10 @@ local function add_padding(datetime)
   if datetime:len() >= 10 then
     return datetime .. ' '
   end
-  return datetime .. ' ' .. config.org_agenda_time_grid.time_separator .. ' '
+  if config.org_agenda_use_time_grid then
+    return datetime .. ' ' .. config.org_agenda_time_grid.time_separator .. ' '
+  end
+  return datetime .. ' '
 end
 
 ---@class OrgAgendaItem
