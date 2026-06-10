@@ -17,6 +17,7 @@ return {
   waiting = todo_filter,
   cancelled = todo_filter,
   done = todo_filter,
+  watch = todo_filter,
 
   tags = require('orgmode.agenda.types.tags'),
   tags_todo = require('orgmode.agenda.types.tags_todo'),

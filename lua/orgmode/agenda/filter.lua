@@ -5,7 +5,9 @@
 ---@field values table[]
 ---@field term string
 ---@field parsed boolean
+---@field _search OrgSearch?
 local AgendaFilter = {}
+local Search = require('orgmode.files.elements.search')
 
 ---@param opts? { types?: ('tags' | 'categories')[] }
 ---@return OrgAgendaFilter
@@ -18,6 +20,7 @@ function AgendaFilter:new(opts)
     term = '',
     types = opts.types or { 'tags', 'categories' },
     parsed = false,
+    _search = nil,
   }
   setmetatable(data, self)
   self.__index = self
@@ -35,6 +38,42 @@ function AgendaFilter:matches(headline)
   if not self:should_filter() then
     return true
   end
+
+  if self._search and self._search ~= false then
+    return self:_match_search(headline)
+  end
+
+  return self:_match_simple(headline)
+end
+
+---@private
+---@param headline OrgHeadline
+---@return boolean
+function AgendaFilter:_match_search(headline)
+  local term_match = true
+  if vim.trim(self.term) ~= '' then
+    local rgx = vim.regex(self.term) --[[@as vim.regex]]
+    term_match = rgx:match_str(headline:get_title()) and true or false
+  end
+
+  local search_match = self._search:check({
+    props = vim.tbl_extend('keep', headline:get_own_properties(), {
+      category = headline:get_category(),
+      priority = headline:get_priority(),
+      todo = headline:get_todo() or '',
+      level = headline:get_level(),
+    }),
+    tags = headline:get_tags(),
+    todo = headline:get_todo() or '',
+  })
+
+  return search_match and term_match
+end
+
+---@private
+---@param headline OrgHeadline
+---@return boolean
+function AgendaFilter:_match_simple(headline)
   local term_match = vim.trim(self.term) == ''
   local values_match_empty = #self.values == 0
 
@@ -47,9 +86,7 @@ function AgendaFilter:matches(headline)
     return term_match
   end
 
-  local tag_cat_match = self:_match(headline)
-
-  return tag_cat_match and term_match
+  return self:_match(headline) and term_match
 end
 
 ---@private
@@ -94,12 +131,23 @@ function AgendaFilter:parse(filter, skip_check)
   filter = filter or ''
   self.value = filter
   self.values = {}
+  self._search = nil
   local search_rgx = '/[^/]*/?'
   local search_term = filter:match(search_rgx)
   if search_term then
     search_term = search_term:gsub('^/*', ''):gsub('/*$', '')
   end
   filter = filter:gsub(search_rgx, '')
+
+  -- Try to parse as Search expression (supports tags, properties, todo keywords)
+  local s = Search:new(filter)
+  if #s.or_items > 0 or s.todo_search then
+    self._search = s
+    self.term = search_term or ''
+    return self
+  end
+
+  -- Fallback to simple tag/category matching
   for operator, tag_cat in string.gmatch(filter, '([%+%-]*)([^%-%+]+)') do
     local val = vim.trim(tag_cat)
     if val ~= '' then
@@ -116,6 +164,7 @@ function AgendaFilter:reset()
   self.value = ''
   self.term = ''
   self.parsed = false
+  self._search = nil
 end
 
 ---@param agenda_views OrgAgendaViewType[]
