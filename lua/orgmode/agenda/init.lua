@@ -105,15 +105,32 @@ function Agenda:todos(opts)
 end
 
 function Agenda:dones(opts)
-  return self:open_view('done', opts)
+  return self:open_view('done', vim.tbl_extend('force', opts or {}, {
+    todo_type = 'DONE',
+    exclude_categories = { 'weekly', 'daily' },
+    filter_header = 'Global list of DONE items (exclude: weekly, daily)',
+  }))
 end
 
 function Agenda:waitings(opts)
-  return self:open_view('waiting', opts)
+  return self:open_view('waiting', vim.tbl_extend('force', opts or {}, {
+    todo_keyword = 'WAITING',
+    filter_header = 'Global list of WAITING items',
+  }))
+end
+
+function Agenda:watchs(opts)
+  return self:open_view('watch', vim.tbl_extend('force', opts or {}, {
+    todo_keyword = 'WATCH',
+    filter_header = 'Global list of WATCH items',
+  }))
 end
 
 function Agenda:cancelleds(opts)
-  return self:open_view('cancelled', opts)
+  return self:open_view('cancelled', vim.tbl_extend('force', opts or {}, {
+    todo_keyword = 'CANCELLED',
+    filter_header = 'Global list of CANCELLED items',
+  }))
 end
 
 function Agenda:search()
@@ -249,6 +266,14 @@ function Agenda:_build_menu()
     key = 'w',
     action = function()
       return self:waitings()
+    end,
+  })
+
+  menu:add_option({
+    label = 'WATCH works',
+    key = 'A',
+    action = function()
+      return self:watchs()
     end,
   })
 
