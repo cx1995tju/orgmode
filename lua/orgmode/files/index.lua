@@ -257,9 +257,9 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
   local tag_stack = {}
 
   for line_nr, line in ipairs(lines) do
-    if line:match('^#+BEGIN_') then
+    if line:match('^#%+BEGIN_') then
       in_block = true
-    elseif line:match('^#+END_') then
+    elseif line:match('^#%+END_') then
       in_block = false
     end
 
@@ -267,13 +267,13 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
       goto continue
     end
 
-    local cat = line:match('^%s*#+CATEGORY:%s*(.-)%s*$')
+    local cat = line:match('^%s*#%+CATEGORY:%s*(.-)%s*$')
     if cat then
       file_category = cat
       goto continue
     end
 
-    local ftags = line:match('^%s*#+FILETAGS:%s*(.-)%s*$')
+    local ftags = line:match('^%s*#%+FILETAGS:%s*(.-)%s*$')
     if ftags then
       file_tags = utils.parse_tags_string(ftags)
       goto continue
