@@ -36,6 +36,10 @@ local function get_indent_for_match(matches, linenr, mode, bufnr)
     -- We ensure we check headlines (even if a bit redundant) to ensure nothing else is checked below
     return 0
   end
+  if match.type == 'fndef' then
+    -- Footnote definitions should not be indented under headlines
+    return 0
+  end
   if match.type == 'listitem' then
     -- We first figure out the indent of the first line of a listitem. Then we
     -- check if we're on the first line or a "hanging" line. In the latter
@@ -217,7 +221,7 @@ local get_matches = ts_utils.memoize_by_buf_tick(function(bufnr)
           indent = vim.fn.indent(i + 1) + (content_indent_pad or 0),
         })
       end
-    elseif type == 'paragraph' or type == 'drawer' or type == 'property_drawer' then
+    elseif type == 'paragraph' or type == 'drawer' or type == 'property_drawer' or type == 'fndef' then
       opts.indent_type = 'other'
       for i = range.start.line, range['end'].line - 1 do
         matches[i + 1] = opts

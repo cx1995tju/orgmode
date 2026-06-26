@@ -12,6 +12,11 @@ local function format_line(linenr)
     end
   end
 
+  -- Footnote definitions should not be formatted/merged
+  if line_text:match('^%[fn:[%w]+%]') then
+    return true
+  end
+
   local tbl = Table.from_current_node({ linenr, 0 })
   if tbl and tbl:reformat() then
     return true
