@@ -233,35 +233,37 @@ function OrgAgendaTodosType:_get_headlines()
     self._cached_search = Search:new(self.match_query)
   end
 
-  -- Add file-level headlines first (for both indexed and non-indexed paths)
-  if self.files.index and self.files.index.data then
-    -- Fast path: use indexed file data
-    local IndexedFileHeadline = require('orgmode.files.indexed_file_headline')
-    local file_list = vim.tbl_keys(self.files.index.data.files)
-    table.sort(file_list)
-    for _, filepath in ipairs(file_list) do
-      local file_data = self.files.index.data.files[filepath]
-      local file_headline = IndexedFileHeadline:new(file_data, filepath)
-      -- Use _headline_matches for TagsType to apply search query, _matches_filters for TodoType
-      local matcher = self._headline_matches or self._matches_filters
-      if matcher(self, file_headline) then
-        category_length = math.max(category_length, vim.api.nvim_strwidth(file_headline:get_category()) + 7) -- +7 for "[FILE] "
-        ---@diagnostic disable-next-line: inject-field
-        file_headline.index = #items + 1
-        table.insert(items, file_headline)
+  -- Add file-level headlines first (only for TagsType with search query, not for TodoType)
+  -- File-level headlines represent FILETAGS and should only appear in tags search views
+  if self._headline_matches then
+    if self.files.index and self.files.index.data then
+      -- Fast path: use indexed file data
+      local IndexedFileHeadline = require('orgmode.files.indexed_file_headline')
+      local file_list = vim.tbl_keys(self.files.index.data.files)
+      table.sort(file_list)
+      for _, filepath in ipairs(file_list) do
+        local file_data = self.files.index.data.files[filepath]
+        local file_headline = IndexedFileHeadline:new(file_data, filepath)
+        -- Check both match_query (via _headline_matches) and AgendaFilter (via _matches_filters)
+        if self._headline_matches(self, file_headline) and self:_matches_filters(file_headline) then
+          category_length = math.max(category_length, vim.api.nvim_strwidth(file_headline:get_category()) + 7) -- +7 for "[FILE] "
+          ---@diagnostic disable-next-line: inject-field
+          file_headline.index = #items + 1
+          table.insert(items, file_headline)
+        end
       end
-    end
-  else
-    -- Slow path: load actual files
-    local FileHeadline = require('orgmode.files.file_headline')
-    for _, orgfile in ipairs(self.files:all()) do
-      local file_headline = FileHeadline:new(orgfile)
-      local matcher = self._headline_matches or self._matches_filters
-      if matcher(self, file_headline) then
-        category_length = math.max(category_length, vim.api.nvim_strwidth(file_headline:get_category()) + 7) -- +7 for "[FILE] "
-        ---@diagnostic disable-next-line: inject-field
-        file_headline.index = #items + 1
-        table.insert(items, file_headline)
+    else
+      -- Slow path: load actual files
+      local FileHeadline = require('orgmode.files.file_headline')
+      for _, orgfile in ipairs(self.files:all()) do
+        local file_headline = FileHeadline:new(orgfile)
+        -- Check both match_query (via _headline_matches) and AgendaFilter (via _matches_filters)
+        if self._headline_matches(self, file_headline) and self:_matches_filters(file_headline) then
+          category_length = math.max(category_length, vim.api.nvim_strwidth(file_headline:get_category()) + 7) -- +7 for "[FILE] "
+          ---@diagnostic disable-next-line: inject-field
+          file_headline.index = #items + 1
+          table.insert(items, file_headline)
+        end
       end
     end
   end

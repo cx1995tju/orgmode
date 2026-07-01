@@ -190,4 +190,17 @@ function FileHeadline:get_filename()
   return self.file.filename
 end
 
+---Override matches_category (inherited from Headline)
+---@param category string
+---@return boolean
+function FileHeadline:matches_category(category)
+  return tostring(self:get_category()):match(category) ~= nil
+end
+
+---Build search props (empty for file-level)
+---@return table
+function FileHeadline:build_search_props()
+  return {}
+end
+
 return FileHeadline

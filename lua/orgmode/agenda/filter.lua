@@ -53,7 +53,15 @@ function AgendaFilter:_match_search(headline)
   local term_match = true
   if vim.trim(self.term) ~= '' then
     local rgx = vim.regex(self.term) --[[@as vim.regex]]
-    term_match = rgx:match_str(headline:get_title()) and true or false
+    -- For file-level headlines, also match against filename and category
+    if headline.is_file_level then
+      local title_match = rgx:match_str(headline:get_title()) and true or false
+      local category_match = rgx:match_str(headline:get_category()) and true or false
+      local filename_match = rgx:match_str(headline:get_filename()) and true or false
+      term_match = title_match or category_match or filename_match
+    else
+      term_match = rgx:match_str(headline:get_title()) and true or false
+    end
   end
 
   local search_match = self._search:check({
