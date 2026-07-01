@@ -649,6 +649,21 @@ function Headline:get_tags()
   return all_tags, own_tags_node
 end
 
+memoize('get_disable_tag_filter')
+--- Get tags that should be disabled for this headline's tag filtering in agenda tags view
+--- If property value is empty, all headline tags are disabled from filter
+--- @return string[] | nil Returns nil if property not present, empty array if all disabled, array of tags if specific ones
+function Headline:get_disable_tag_filter()
+  local prop_value = self:get_property('DISABLE_TAG_FILTER', false)
+  if not prop_value then
+    return nil -- Property not present, no filtering
+  end
+  if prop_value == '' then
+    return {} -- Empty property value, disable all tags filter
+  end
+  return utils.parse_tags_string(prop_value) -- Specific tags to disable
+end
+
 ---@private
 ---@param tags string[]
 ---@param parent_section TSNode | nil
@@ -703,6 +718,30 @@ function Headline:_apply_noinherit_exclusions(tags, parent_section)
   end
 
   return tags
+end
+
+---Check if this headline should be filtered for a given search query (for agenda tags view)
+---@param search_tags string[] Tags being searched in the query
+---@return boolean True if should be filtered out (not shown)
+function Headline:should_filter_tags(search_tags)
+  local disable_list = self:get_disable_tag_filter()
+  if not disable_list then
+    return false -- No disable property, show normally
+  end
+
+  if #disable_list == 0 then
+    -- Empty disable list, filter all headline tags
+    return true
+  end
+
+  -- Check if any searched tag is in the disable list
+  for _, search_tag in ipairs(search_tags) do
+    if vim.tbl_contains(disable_list, search_tag) then
+      return true
+    end
+  end
+
+  return false
 end
 
 ---@return OrgHeadline | nil

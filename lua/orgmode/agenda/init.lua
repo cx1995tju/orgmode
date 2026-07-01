@@ -222,10 +222,26 @@ function Agenda:_build_menu()
   })
 
   menu:add_option({
-    label = 'WARNING',
-    key = 'W',
+    label = 'project',
+    key = 'p',
     action = function()
-      return self:open_view('tags', { match_query = '+warning' })
+      return self:open_view('tags', { match_query = '+project' })
+    end,
+  })
+
+  menu:add_option({
+    label = 'goal',
+    key = 'g',
+    action = function()
+      return self:open_view('tags_not_done', { match_query = '+goal-todo="DONE"' })
+    end,
+  })
+
+  menu:add_option({
+    label = 'milestone',
+    key = 'm',
+    action = function()
+      return self:open_view('tags_not_done', { match_query = '+milestone-todo="DONE"' })
     end,
   })
 
@@ -246,7 +262,7 @@ function Agenda:_build_menu()
   })
 
   menu:add_option({
-    label = 'TODO list',
+    label = 'TODO',
     key = 't',
     action = function()
       return self:todos()
@@ -254,18 +270,10 @@ function Agenda:_build_menu()
   })
 
   menu:add_option({
-    label = 'work in someday',
+    label = 'SOMEDAY',
     key = 's',
     action = function()
       return self:open_view('tags', { match_query = '/SOMEDAY' })
-    end,
-  })
-
-  menu:add_option({
-    label = 'WAITING works',
-    key = 'w',
-    action = function()
-      return self:waitings()
     end,
   })
 
@@ -274,6 +282,14 @@ function Agenda:_build_menu()
     key = 'A',
     action = function()
       return self:watchs()
+    end,
+  })
+
+  menu:add_option({
+    label = 'WAITING works',
+    key = 'w',
+    action = function()
+      return self:waitings()
     end,
   })
 
@@ -293,35 +309,36 @@ function Agenda:_build_menu()
     end,
   })
 
+
+  menu:add_option({
+    label = 'WARNING',
+    key = 'W',
+    action = function()
+      return self:open_view('tags', { match_query = '+warning' })
+    end,
+  })
+
   menu:add_option({
     label = 'Match a TAGS/PROP/TODO query',
-    key = 'm',
+    key = 'M',
     action = function()
       return self:tags()
     end,
   })
 
-  menu:add_option({
-    label = 'Like m, but only TODO entries',
-    key = 'M',
-    action = function()
-      return self:tags_todo()
-    end,
-  })
+--   menu:add_option({
+--     label = 'Like m, but only TODO entries',
+--     key = 'm',
+--     action = function()
+--       return self:tags_todo()
+--     end,
+--   })
 
   menu:add_option({
     label = 'Search for keywords',
     key = 'S',
     action = function()
       return self:search()
-    end,
-  })
-
-  menu:add_option({
-    label = 'goals',
-    key = 'g',
-    action = function()
-      return self:open_view('tags_not_done', { match_query = '+goal' })
     end,
   })
 

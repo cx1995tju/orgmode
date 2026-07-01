@@ -148,6 +148,14 @@ function OrgAgendaTagsType:_headline_matches(headline)
       end
     end
 
+    -- For regular headlines, check if headline tags should be filtered
+    if not headline.is_file_level and headline.should_filter_tags then
+      local search_tags = self._cached_search:get_search_tags()
+      if headline:should_filter_tags(search_tags) then
+        return false
+      end
+    end
+
     local ok = self._cached_search:check({
       props = headline.is_file_level and {} or headline:build_search_props(),
       tags = headline:get_tags(),
@@ -200,6 +208,14 @@ function OrgAgendaTagsType:_index_headline_matches(headline)
   end
 
   if self._cached_search then
+    -- Check if headline tags should be filtered (for indexed headlines)
+    if headline.should_filter_tags then
+      local search_tags = self._cached_search:get_search_tags()
+      if headline:should_filter_tags(search_tags) then
+        return false
+      end
+    end
+
     local ok = self._cached_search:check({
       props = headline:build_search_props(),
       tags = headline:get_tags(),

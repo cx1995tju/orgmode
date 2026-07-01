@@ -108,6 +108,34 @@ function IndexedHeadline:get_property(name, inherit)
   return self:_get_inherited_property(name:upper())
 end
 
+---Check if this indexed headline should be filtered for a given search query (for agenda tags view)
+---@param search_tags string[] Tags being searched in the query
+---@return boolean True if should be filtered out (not shown)
+function IndexedHeadline:should_filter_tags(search_tags)
+  local prop_value = self:get_property('DISABLE_TAG_FILTER', false)
+  if not prop_value then
+    return false -- Property not present, show normally
+  end
+
+  local prop_lower = prop_value:lower()
+  -- If value is empty, 't', or 'true', filter all headline tags
+  if prop_lower == '' or prop_lower == 't' or prop_lower == 'true' then
+    return true
+  end
+
+  -- Otherwise, parse as specific tags to disable
+  local disable_list = utils.parse_tags_string(prop_value)
+
+  -- Check if any searched tag is in the disable list
+  for _, search_tag in ipairs(search_tags) do
+    if vim.tbl_contains(disable_list, search_tag) then
+      return true
+    end
+  end
+
+  return false
+end
+
 function IndexedHeadline:is_archived()
   return self._data.archived
 end
