@@ -257,7 +257,7 @@ function Agenda:_build_menu()
     label = 'work in someday',
     key = 's',
     action = function()
-      return self:open_view('tags', { match_query = '+someday' })
+      return self:open_view('tags', { match_query = '/SOMEDAY' })
     end,
   })
 
