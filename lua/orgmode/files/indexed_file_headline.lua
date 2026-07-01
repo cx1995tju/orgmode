@@ -1,5 +1,6 @@
 local Headline = require('orgmode.files.headline')
 local utils = require('orgmode.utils')
+local Range = require('orgmode.files.elements.range')
 
 ---@class OrgIndexedFileHeadline:OrgHeadline
 ---@field _file_data table
@@ -221,6 +222,12 @@ end
 ---@return table
 function IndexedFileHeadline:build_search_props()
   return {}
+end
+
+---Override get_range (file-level headlines start at line 1)
+---@return OrgRange
+function IndexedFileHeadline:get_range()
+  return Range:new({ start_line = 1, end_line = 1 })
 end
 
 return IndexedFileHeadline
