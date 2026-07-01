@@ -144,9 +144,22 @@ function OrgAgendaTodosType:_build_line(headline, metadata)
     line_hl_group = headline:is_clocked_in() and 'Visual' or nil,
     metadata = metadata,
   })
-  line:add_token(AgendaLineToken:new({
-    content = '  ' .. utils.pad_right(('%s:'):format(headline:get_category()), metadata.category_length),
-  }))
+
+  -- Check if this is a file-level headline (virtual)
+  local is_file_level = rawget(headline, 'is_file_level') == true
+
+  if is_file_level then
+    -- Special formatting for file-level entries
+    line:add_token(AgendaLineToken:new({
+      content = '  ' .. utils.pad_right(('[FILE] %s:'):format(headline:get_category()), metadata.category_length),
+      hl_group = '@org.agenda.category',
+    }))
+  else
+    -- Normal headline formatting
+    line:add_token(AgendaLineToken:new({
+      content = '  ' .. utils.pad_right(('%s:'):format(headline:get_category()), metadata.category_length),
+    }))
+  end
 
   local todo, _, todo_type = headline:get_todo()
   if todo then
@@ -156,16 +169,18 @@ function OrgAgendaTodosType:_build_line(headline, metadata)
     }))
   end
   local priority = headline:get_priority()
-  if priority ~= '' then
+  if priority and priority ~= '' then
     line:add_token(AgendaLineToken:new({
       content = ('[#%s]'):format(tostring(priority)),
       hl_group = hl_map.priority[priority].hl_group,
     }))
   end
+
   line:add_token(AgendaLineToken:new({
     content = headline:get_title(),
-    add_markup_to_headline = rawget(headline, '_data') == nil and headline or nil,
+    add_markup_to_headline = (rawget(headline, '_data') == nil and rawget(headline, 'is_file_level') ~= true) and headline or nil,
   }))
+
   if not self.remove_tags and #headline:get_tags() > 0 then
     local tags_string = headline:tags_to_string()
     line:add_token(AgendaLineToken:new({
@@ -212,16 +227,53 @@ function OrgAgendaTodosType:_get_headlines()
   local items = {}
   local category_length = 0
 
+  -- For TagsType, ensure cached search is initialized before checking file-level headlines
+  if self.match_query and not self._cached_search then
+    local Search = require('orgmode.files.elements.search')
+    self._cached_search = Search:new(self.match_query)
+  end
+
+  -- Add file-level headlines first (for both indexed and non-indexed paths)
+  if self.files.index and self.files.index.data then
+    -- Fast path: use indexed file data
+    local IndexedFileHeadline = require('orgmode.files.indexed_file_headline')
+    local file_list = vim.tbl_keys(self.files.index.data.files)
+    table.sort(file_list)
+    for _, filepath in ipairs(file_list) do
+      local file_data = self.files.index.data.files[filepath]
+      local file_headline = IndexedFileHeadline:new(file_data, filepath)
+      -- Use _headline_matches for TagsType to apply search query, _matches_filters for TodoType
+      local matcher = self._headline_matches or self._matches_filters
+      if matcher(self, file_headline) then
+        category_length = math.max(category_length, vim.api.nvim_strwidth(file_headline:get_category()) + 7) -- +7 for "[FILE] "
+        ---@diagnostic disable-next-line: inject-field
+        file_headline.index = #items + 1
+        table.insert(items, file_headline)
+      end
+    end
+  else
+    -- Slow path: load actual files
+    local FileHeadline = require('orgmode.files.file_headline')
+    for _, orgfile in ipairs(self.files:all()) do
+      local file_headline = FileHeadline:new(orgfile)
+      local matcher = self._headline_matches or self._matches_filters
+      if matcher(self, file_headline) then
+        category_length = math.max(category_length, vim.api.nvim_strwidth(file_headline:get_category()) + 7) -- +7 for "[FILE] "
+        ---@diagnostic disable-next-line: inject-field
+        file_headline.index = #items + 1
+        table.insert(items, file_headline)
+      end
+    end
+  end
+
   if self.files.index then
     local all_headlines = self.files.index:get_all_headlines()
     if all_headlines and #all_headlines > 0 then
-      local i = 0
       for _, headline in ipairs(all_headlines) do
         if self:_index_headline_matches(headline) then
           category_length = math.max(category_length, vim.api.nvim_strwidth(headline:get_category()))
-          i = i + 1
           ---@diagnostic disable-next-line: inject-field
-          headline.index = i
+          headline.index = #items + 1
           table.insert(items, headline)
         end
       end
@@ -230,13 +282,14 @@ function OrgAgendaTodosType:_get_headlines()
     end
   end
 
+  -- Add regular headlines (non-indexed path)
   for _, orgfile in ipairs(self.files:all()) do
     local headlines = self:get_file_headlines(orgfile)
     for i, headline in ipairs(headlines) do
       if self:_matches_filters(headline) then
         category_length = math.max(category_length, vim.api.nvim_strwidth(headline:get_category()))
         ---@diagnostic disable-next-line: inject-field
-        headline.index = i
+        headline.index = #items + 1
         table.insert(items, headline)
       end
     end
@@ -249,12 +302,16 @@ end
 ---@param headline OrgHeadline|OrgIndexedHeadline
 ---@return boolean
 function OrgAgendaTodosType:_index_headline_matches(headline)
-  if headline:is_archived() then
+  -- Skip archived check for file-level headlines
+  if not rawget(headline, 'is_file_level') and headline:is_archived() then
     return false
   end
-  if self.todo_only and not headline:is_todo() then
+
+  -- Skip todo-only check for file-level headlines
+  if self.todo_only and not rawget(headline, 'is_file_level') and not headline:is_todo() then
     return false
   end
+
   if not self:_headline_matches_type_filter(headline) then
     return false
   end

@@ -245,6 +245,9 @@ end
 function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
   local file_category = filepath and filepath:match('([^/]+)%.org$') or ''
   local file_tags = {}
+  local file_noinherit_tags = {}
+  local file_noinherit_all = false  -- Flag to exclude all FILETAGS
+  local disable_filetags_filter = nil -- For agenda tags view filtering
   local file_properties = {}
   local headlines = {}
 
@@ -279,7 +282,31 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
       goto continue
     end
 
+    local disable_filter = line:match('^%s*#%+DISABLE_FILETAGS_FILTER:%s*(.-)%s*$')
+    if disable_filter then
+      if disable_filter == '' then
+        disable_filetags_filter = {} -- Empty means disable all
+      else
+        disable_filetags_filter = utils.parse_tags_string(disable_filter)
+      end
+      goto continue
+    end
+
+    local noinherit = line:match('^%s*#%+NOINHERIT:%s*(.-)%s*$')
+    if noinherit then
+      local noinherit_val = noinherit:lower()
+      -- If value is empty, 't', or 'true', exclude all FILETAGS
+      if noinherit_val == '' or noinherit_val == 't' or noinherit_val == 'true' then
+        file_noinherit_all = true
+      else
+        -- Otherwise, parse as specific tags to exclude
+        file_noinherit_tags = utils.parse_tags_string(noinherit)
+      end
+      goto continue
+    end
+
     -- File-level properties drawer (before first headline)
+    -- Note: directives can appear before or after file-level properties
     if not current_headline then
       if line:match('^%s*:PROPERTIES:') then
         in_file_properties = true
@@ -288,6 +315,7 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
         in_file_properties = false
         goto continue
       elseif in_file_properties then
+        -- Skip property lines, don't parse as directives
         local key, val = line:match('^%s*:(%S+):%s*(.-)%s*$')
         if key and val then
           file_properties[key:upper()] = val
@@ -311,12 +339,29 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
       end
 
       local all_tags_map = {}
+      -- Apply file-level NOINHERIT tags
       for _, t in ipairs(file_tags) do
-        all_tags_map[t] = true
+        -- If file_noinherit_all is true, exclude all FILETAGS
+        -- Otherwise, check if this specific tag is in file_noinherit_tags
+        local should_exclude = file_noinherit_all or vim.tbl_contains(file_noinherit_tags, t)
+        if not should_exclude then
+          all_tags_map[t] = true
+        end
       end
       for _, entry in ipairs(tag_stack) do
         for _, t in ipairs(entry.tags) do
-          all_tags_map[t] = true
+          -- Check if this tag should be excluded based on parent's NOINHERIT
+          local should_exclude = false
+          if entry.noinherit_all then
+            -- Parent has NOINHERIT set to true/empty, exclude all its tags
+            should_exclude = true
+          elseif entry.noinherit_tags and #entry.noinherit_tags > 0 then
+            -- Parent has specific NOINHERIT tags
+            should_exclude = vim.tbl_contains(entry.noinherit_tags, t)
+          end
+          if not should_exclude then
+            all_tags_map[t] = true
+          end
         end
       end
       local own_tags_list = {}
@@ -344,7 +389,15 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
         archived = all_tags_map['ARCHIVE'] ~= nil,
       }
 
-      table.insert(tag_stack, { level = level, tags = vim.tbl_keys(own_tags_list) })
+      -- Store own tags and NOINHERIT info in tag_stack
+      local noinherit_all = false
+      local noinherit_tags = {}
+      table.insert(tag_stack, {
+        level = level,
+        tags = vim.tbl_keys(own_tags_list),
+        noinherit_all = noinherit_all,
+        noinherit_tags = noinherit_tags
+      })
       in_properties = false
       in_logbook = false
       self:_extract_active_dates(rest, current_headline.active_dates)
@@ -391,6 +444,21 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
         current_properties[key:upper()] = val
         if key:upper() == 'CATEGORY' then
           current_headline.category = val
+        elseif key:upper() == 'NOINHERIT' then
+          -- Handle NOINHERIT property
+          local noinherit_val = val:lower()
+          if noinherit_val == '' or noinherit_val == 't' or noinherit_val == 'true' then
+            -- Mark that all tags from this headline should not be inherited
+            if #tag_stack > 0 then
+              tag_stack[#tag_stack].noinherit_all = true
+            end
+          else
+            -- Parse specific tags to exclude
+            local excluded_tags = utils.parse_tags_string(val)
+            if #tag_stack > 0 then
+              tag_stack[#tag_stack].noinherit_tags = excluded_tags
+            end
+          end
         end
       end
     elseif in_logbook then
@@ -416,6 +484,7 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
   return {
     category = file_category,
     filetags = file_tags,
+    disable_filetags_filter = disable_filetags_filter,
     properties = file_properties,
     headlines = headlines,
   }

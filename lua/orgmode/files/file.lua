@@ -703,6 +703,41 @@ function OrgFile:get_filetags()
   return utils.parse_tags_string(self:_get_directive('filetags'))
 end
 
+memoize('get_disable_filetags_filter')
+--- Get tags that should be disabled for file-level filtering in agenda tags view
+--- If empty string, all filetags are disabled
+--- @return string[] | nil Returns nil if directive not present, empty array if all disabled, array of tags if specific ones
+function OrgFile:get_disable_filetags_filter()
+  local directive_value = self:_get_directive('disable_filetags_filter')
+  if not directive_value then
+    return nil -- Directive not present, no filtering
+  end
+  if directive_value == '' then
+    return {} -- Empty directive, disable all filetags filter
+  end
+  return utils.parse_tags_string(directive_value) -- Specific tags to disable
+end
+
+memoize('get_noinherit_tags')
+--- Get tags that should not be inherited at file level via #+NOINHERIT
+--- If NOINHERIT is empty/true, returns special marker indicating all tags should be excluded
+--- @return string[] | boolean
+function OrgFile:get_noinherit_tags()
+  local noinherit_value = self:_get_directive('noinherit')
+  if not noinherit_value then
+    return {}
+  end
+
+  local noinherit_lower = noinherit_value:lower()
+  -- If value is empty, 't', or 'true', return true to indicate "exclude all"
+  if noinherit_lower == '' or noinherit_lower == 't' or noinherit_lower == 'true' then
+    return true
+  end
+
+  -- Otherwise, parse as specific tags
+  return utils.parse_tags_string(noinherit_value)
+end
+
 memoize('get_blocks')
 --- @return OrgBlock[]
 function OrgFile:get_blocks()

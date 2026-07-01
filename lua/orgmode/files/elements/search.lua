@@ -189,6 +189,23 @@ function Search:check(item)
   return ors_match and todos_match
 end
 
+---Extract all tags being searched from the query
+---@return string[]
+function Search:get_search_tags()
+  local tags = {}
+  for _, or_item in ipairs(self.or_items) do
+    for _, and_item in ipairs(or_item.and_items) do
+      for _, matchable in ipairs(and_item.contains) do
+        -- Check if it's a tag match (TagMatch has 'value' field)
+        if matchable.value and not matchable.name then
+          table.insert(tags, matchable.value)
+        end
+      end
+    end
+  end
+  return tags
+end
+
 ---@private
 function Search:_parse()
   local input = self.term

@@ -639,10 +639,70 @@ function Headline:get_tags()
 
   local all_tags = utils.concat({}, file_tags)
   utils.concat(all_tags, utils.reverse(parent_tags), true)
+
+  -- Apply NOINHERIT exclusions
+  all_tags = self:_apply_noinherit_exclusions(all_tags, parent_section)
+
   all_tags = config:exclude_tags(all_tags)
   utils.concat(all_tags, tags, true)
 
   return all_tags, own_tags_node
+end
+
+---@private
+---@param tags string[]
+---@param parent_section TSNode | nil
+---@return string[]
+function Headline:_apply_noinherit_exclusions(tags, parent_section)
+  -- Get file-level NOINHERIT tags
+  local file_noinherit = self.file:get_noinherit_tags()
+
+  -- Handle file-level NOINHERIT
+  if file_noinherit == true then
+    -- NOINHERIT is empty/true, exclude all FILETAGS
+    -- Get file tags and remove them all
+    local file_tags = self.file:get_filetags()
+    tags = vim.tbl_filter(function(tag)
+      return not vim.tbl_contains(file_tags, tag)
+    end, tags)
+  elseif type(file_noinherit) == 'table' and #file_noinherit > 0 then
+    -- NOINHERIT has specific tags, exclude those
+    tags = vim.tbl_filter(function(tag)
+      return not vim.tbl_contains(file_noinherit, tag)
+    end, tags)
+  end
+
+  -- Check each parent headline's NOINHERIT property
+  local current_section = self:node():parent():parent()
+  while current_section do
+    local headline_node = current_section:field('headline')[1]
+    if headline_node then
+      local headline = Headline:new(headline_node, self.file)
+      local noinherit_prop = headline:get_property('NOINHERIT', false)
+
+      if noinherit_prop then
+        local noinherit_value = noinherit_prop:lower()
+        -- If value is empty, 't', or 'true', exclude all parent tags from this headline
+        if noinherit_value == '' or noinherit_value == 't' or noinherit_value == 'true' then
+          -- Get this parent's own tags
+          local parent_own_tags = headline:get_own_tags()
+          -- Remove these tags from the inheritance chain
+          tags = vim.tbl_filter(function(tag)
+            return not vim.tbl_contains(parent_own_tags, tag)
+          end, tags)
+        else
+          -- Otherwise, parse the value as specific tags to exclude
+          local excluded_tags = utils.parse_tags_string(noinherit_prop)
+          tags = vim.tbl_filter(function(tag)
+            return not vim.tbl_contains(excluded_tags, tag)
+          end, tags)
+        end
+      end
+    end
+    current_section = current_section:parent()
+  end
+
+  return tags
 end
 
 ---@return OrgHeadline | nil
