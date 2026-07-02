@@ -598,14 +598,38 @@ function OrgAgendaType:_get_agenda_days()
   for _, day in ipairs(dates) do
     local date = { day = day, agenda_items = {}, category_length = 0, label_length = 0 }
 
+    -- Track seen headlines per day to merge DEADLINE + SCHEDULED entries
+    local seen_headlines = {}
     for index, item in ipairs(headline_dates) do
       local headline = item.headline
       local agenda_item = AgendaItem:new(item.headline_date, headline, day, index)
       if agenda_item.is_valid and self:_matches_filters(headline) then
-        table.insert(headlines, headline)
-        table.insert(date.agenda_items, agenda_item)
-        date.category_length = math.max(date.category_length, vim.api.nvim_strwidth(headline:get_category()))
-        date.label_length = math.max(date.label_length, vim.api.nvim_strwidth(agenda_item.label))
+        local existing = seen_headlines[headline]
+        if existing then
+          -- Merge: two valid agenda items for the same headline on the same day.
+          -- Prefer deadline item as primary (more actionable), scheduled as companion.
+          if existing.headline_date:is_scheduled() and agenda_item.headline_date:is_deadline() then
+            -- Swap: make the deadline item primary, existing scheduled becomes companion
+            agenda_item:set_companion(existing)
+            seen_headlines[headline] = agenda_item
+            -- Replace the existing item in agenda_items
+            for i, ai in ipairs(date.agenda_items) do
+              if ai == existing then
+                date.agenda_items[i] = agenda_item
+                break
+              end
+            end
+          else
+            existing:set_companion(agenda_item)
+          end
+          date.label_length = math.max(date.label_length, vim.api.nvim_strwidth(seen_headlines[headline].label))
+        else
+          seen_headlines[headline] = agenda_item
+          table.insert(headlines, headline)
+          table.insert(date.agenda_items, agenda_item)
+          date.category_length = math.max(date.category_length, vim.api.nvim_strwidth(headline:get_category()))
+          date.label_length = math.max(date.label_length, vim.api.nvim_strwidth(agenda_item.label))
+        end
       end
     end
 

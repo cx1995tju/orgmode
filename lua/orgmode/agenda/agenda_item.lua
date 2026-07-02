@@ -24,6 +24,7 @@ end
 ---@field date_range_days number
 ---@field label string
 ---@field index number
+---@field companion OrgAgendaItem | nil
 local AgendaItem = {}
 
 ---@param headline_date OrgDate single date in a headline
@@ -50,6 +51,7 @@ function AgendaItem:new(headline_date, headline, date, index)
   opts.is_in_date_range = headline_date:is_none() and headline_date:is_in_date_range(date)
   opts.date_range_days = headline_date:get_date_range_days()
   opts.label = ''
+  opts.companion = nil
   if opts.repeats_on_date then
     opts.real_date = opts.headline_date:apply_repeater_until(opts.date)
   end
@@ -156,7 +158,9 @@ function AgendaItem:_is_valid_for_date()
   return false
 end
 
-function AgendaItem:_generate_label()
+---@private
+---@return string
+function AgendaItem:_generate_single_label()
   local time = self.headline_date:has_time() and add_padding(self:_format_time(self.headline_date)) or ''
   if self.headline_date:is_deadline() then
     if self.is_same_day then
@@ -192,6 +196,23 @@ function AgendaItem:_generate_label()
   end
 
   return time
+end
+
+---@param companion OrgAgendaItem
+function AgendaItem:set_companion(companion)
+  self.companion = companion
+  self:_generate_data()
+end
+
+function AgendaItem:_generate_label()
+  local primary = self:_generate_single_label()
+  if not self.companion then
+    return primary
+  end
+  local secondary = self.companion:_generate_single_label()
+  -- Strip trailing colon from primary label and combine
+  primary = primary:gsub(':$', '')
+  return primary .. ', ' .. secondary
 end
 
 ---@private
