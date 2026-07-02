@@ -386,6 +386,12 @@ return {
         },
       }
     ),
+    org_viewer = m.custom([[<Cmd>lua require('orgmode.org.viewer').open()<CR>]], {
+      opts = {
+        desc = 'org viewer',
+        help_desc = 'Open a floating read-only viewer of the current org file with all metadata lines omitted',
+      },
+    }),
     org_toggle_timestamp_type = m.action(
       'org_mappings.org_toggle_timestamp_type',
       { opts = { desc = 'org toggle timestamp type', help_desc = 'Toggle timestamp active/inactive type' } }

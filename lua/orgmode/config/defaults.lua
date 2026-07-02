@@ -204,6 +204,7 @@ local DefaultConfig = {
       org_babel_tangle = '<prefix>bt',
       org_toggle_hide_metadata = '<prefix>H',
       org_fold_drawers = '<prefix>fd',
+      org_viewer = '<prefix>v',
     },
     edit_src = {
       org_edit_src_abort = '<prefix>k',

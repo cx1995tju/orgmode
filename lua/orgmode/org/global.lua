@@ -108,6 +108,10 @@ local build = function(orgmode)
       require('orgmode.utils').echo_info(('Folded %d drawer(s)'):format(count))
     end,
 
+    viewer = function()
+      require('orgmode.org.viewer').open()
+    end,
+
     rebuild_index = function()
       orgmode:rebuild_index()
     end,
