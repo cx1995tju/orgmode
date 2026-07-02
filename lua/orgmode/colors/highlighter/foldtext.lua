@@ -53,6 +53,16 @@ function OrgFoldtext:on_line(bufnr, line, winid)
     return
   end
 
+  -- When metadata hiding is on, the hide_metadata foldtext() returns '' for
+  -- drawer / planning folds so they render as a fully blank row. The colored
+  -- ellipsis would re-add "..." on top of that blank, so skip it for those folds.
+  if vim.b[bufnr] and vim.b[bufnr].org_hide_metadata then
+    local foldstart_text = vim.api.nvim_buf_get_lines(bufnr, line, line + 1, false)[1] or ''
+    if foldstart_text:match('^%s*:[%u_][%u_]+:') or foldstart_text:match('^%s*(DEADLINE|SCHEDULED|CLOSED)%s*: ') then
+      return
+    end
+  end
+
   -- Use provided winid for correct window context (foldclosed and col are window-local)
   local lnum = line + 1
   local is_fold_open, line_end

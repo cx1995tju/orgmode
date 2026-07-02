@@ -3,6 +3,7 @@
 ---@field markup OrgMarkupHighlighter
 ---@field private todos OrgTodosHighlighter
 ---@field private foldtext OrgFoldtextHighlighter
+---@field hide_metadata OrgHideMetadata
 ---@field private _ephemeral boolean
 ---@field private buffers table<number, { language_tree: vim.treesitter.LanguageTree | nil, tree: TSTree }>
 ---@field private parsing table<number, boolean>
@@ -27,6 +28,7 @@ function OrgHighlighter:_setup()
   self.markup = require('orgmode.colors.highlighter.markup'):new({ highlighter = self })
   self.todos = require('orgmode.colors.highlighter.todos'):new()
   self.foldtext = require('orgmode.colors.highlighter.foldtext'):new({ highlighter = self })
+  self.hide_metadata = require('orgmode.colors.highlighter.hide_metadata'):new({ highlighter = self })
 
   vim.api.nvim_set_decoration_provider(self.namespace, {
     on_win = function(...)
@@ -98,12 +100,14 @@ function OrgHighlighter:_on_line_impl(bufnr, line, use_cache, winid)
   if self.buffers[bufnr].tree then
     self.markup:on_line(bufnr, line, self.buffers[bufnr].tree, use_cache)
     self.foldtext:on_line(bufnr, line, winid)
+    self.hide_metadata:on_line(bufnr, line)
   end
 end
 
 function OrgHighlighter:_on_detach(bufnr)
   self.markup:on_detach(bufnr)
   self.foldtext:on_detach(bufnr)
+  self.hide_metadata:on_detach(bufnr)
   self.buffers[bufnr] = nil
 end
 

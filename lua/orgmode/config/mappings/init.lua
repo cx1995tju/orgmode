@@ -368,6 +368,15 @@ return {
       'org_mappings.org_babel_tangle',
       { opts = { desc = 'org tangle', help_desc = 'Tangle current file' } }
     ),
+    org_toggle_hide_metadata = m.custom(
+      [[<Cmd>lua require('orgmode.colors.highlighter.hide_metadata').toggle()<CR>]],
+      {
+        opts = {
+          desc = 'org hide metadata',
+          help_desc = 'Toggle hiding of PROPERTIES/LOGBOOK/DEADLINE/SCHEDULED metadata lines',
+        },
+      }
+    ),
     org_toggle_timestamp_type = m.action(
       'org_mappings.org_toggle_timestamp_type',
       { opts = { desc = 'org toggle timestamp type', help_desc = 'Toggle timestamp active/inactive type' } }

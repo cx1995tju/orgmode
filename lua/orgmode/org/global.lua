@@ -99,6 +99,10 @@ local build = function(orgmode)
       require('orgmode.ui.virtual_indent').toggle_buffer_indent_mode()
     end,
 
+    hide_metadata = function()
+      require('orgmode.colors.highlighter.hide_metadata').toggle()
+    end,
+
     rebuild_index = function()
       orgmode:rebuild_index()
     end,
