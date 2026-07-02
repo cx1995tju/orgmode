@@ -105,16 +105,19 @@ function Viewer.open(bufnr)
   vim.b[vbuf].org_is_viewer = true
   Viewer._source_buf = bufnr
 
-  local width = math.min(math.floor(vim.o.columns * 0.85), 130)
-  local height = math.floor(vim.o.lines * 0.85)
+  -- Position the viewer to exactly cover the source window.
+  local pos = vim.api.nvim_win_get_position(src_win)
+  local src_row, src_col = pos[1], pos[2]
+  local src_width = vim.api.nvim_win_get_width(src_win)
+  local src_height = vim.api.nvim_win_get_height(src_win)
   local win = vim.api.nvim_open_win(vbuf, true, {
     relative = 'editor',
-    row = math.floor((vim.o.lines - height) / 2),
-    col = math.floor((vim.o.columns - width) / 2),
-    width = width,
-    height = height,
+    row = src_row,
+    col = src_col,
+    width = src_width,
+    height = src_height,
     border = 'rounded',
-    title = ' Org viewer · loadview content, metadata hidden (q close · Enter jump) ',
+    title = ' Org viewer (q close · Enter jump) ',
     title_pos = 'center',
   })
   Viewer._win = win
