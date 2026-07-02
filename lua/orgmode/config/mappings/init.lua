@@ -377,6 +377,15 @@ return {
         },
       }
     ),
+    org_fold_drawers = m.custom(
+      [[<Cmd>lua require('orgmode.org.folds').fold_drawers()<CR>]],
+      {
+        opts = {
+          desc = 'org fold drawers',
+          help_desc = 'Fold every PROPERTIES / LOGBOOK / custom drawer (headlines untouched)',
+        },
+      }
+    ),
     org_toggle_timestamp_type = m.action(
       'org_mappings.org_toggle_timestamp_type',
       { opts = { desc = 'org toggle timestamp type', help_desc = 'Toggle timestamp active/inactive type' } }

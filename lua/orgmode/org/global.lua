@@ -103,6 +103,11 @@ local build = function(orgmode)
       require('orgmode.colors.highlighter.hide_metadata').toggle()
     end,
 
+    fold_drawers = function()
+      local count = require('orgmode.org.folds').fold_drawers()
+      require('orgmode.utils').echo_info(('Folded %d drawer(s)'):format(count))
+    end,
+
     rebuild_index = function()
       orgmode:rebuild_index()
     end,

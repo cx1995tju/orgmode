@@ -203,6 +203,7 @@ local DefaultConfig = {
       org_show_help = 'g?',
       org_babel_tangle = '<prefix>bt',
       org_toggle_hide_metadata = '<prefix>H',
+      org_fold_drawers = '<prefix>fd',
     },
     edit_src = {
       org_edit_src_abort = '<prefix>k',
