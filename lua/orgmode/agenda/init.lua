@@ -83,16 +83,6 @@ function Agenda:render()
     end
   end
   vim.bo[bufnr].modifiable = false
-
-  if vim.w.org_window_split_mode == 'horizontal' then
-    local win_height = math.max(math.min(34, vim.api.nvim_buf_line_count(bufnr)), config.org_agenda_min_height)
-    if vim.w.org_window_pos and vim.deep_equal(vim.fn.win_screenpos(0), vim.w.org_window_pos) then
-      vim.cmd(string.format('resize %d', win_height))
-      vim.w.org_window_pos = vim.fn.win_screenpos(0)
-    else
-      vim.w.org_window_pos = nil
-    end
-  end
 end
 
 function Agenda:agenda(opts)
@@ -376,11 +366,10 @@ function Agenda:_open_window()
     end
   end
 
-  utils.open_window('orgagenda', math.max(34, config.org_agenda_min_height), config.win_split_mode, config.win_border)
+  utils.open_window('orgagenda', config.org_agenda_min_height, config.win_split_mode, config.win_border)
 
   vim.cmd([[setf orgagenda]])
   vim.cmd([[setlocal buftype=nofile bufhidden=wipe nobuflisted nolist noswapfile nowrap nospell]])
-  vim.w.org_window_pos = vim.fn.win_screenpos(0)
   config:setup_mappings('agenda', vim.api.nvim_get_current_buf())
   return vim.fn.bufnr()
 end
