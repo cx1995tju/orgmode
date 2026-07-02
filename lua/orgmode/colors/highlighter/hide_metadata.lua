@@ -1,4 +1,5 @@
 local config = require('orgmode.config')
+local OrgMetadata = require('orgmode.org.metadata')
 
 --- A line is considered a "metadata" fold start if it opens a drawer or holds a
 --- planning info keyword. These are the folds we collapse to a blank row while
@@ -11,9 +12,9 @@ local function is_metadata_foldstart(line)
   if line:match('^%s*:[%u_][%u_]+:') then
     return true
   end
-  -- Planning lines: DEADLINE / SCHEDULED / CLOSED (single-line, rarely a fold
-  -- but matched for safety so they never leak when nested in a fold).
-  if line:match('^%s*(DEADLINE|SCHEDULED|CLOSED)%s*: ') then
+  -- Planning lines: DEADLINE / SCHEDULED / CLOSED. Reuses the shared helper so
+  -- the definition of "metadata" stays identical to the viewer / metadata helper.
+  if OrgMetadata.is_planning_line(line) then
     return true
   end
   return false
@@ -28,19 +29,9 @@ end
 ---@class OrgHideMetadata
 ---@field highlighter OrgHighlighter
 ---@field namespace number
----@field private query vim.treesitter.Query
 ---@field private cache table<number, table<number, boolean>>
 ---@field private cache_tick table<number, number>
 local OrgHideMetadata = {}
-
---- Treesitter captures whose every line should be hidden while the feature is on.
---- `plan` covers DEADLINE / SCHEDULED / CLOSED, `property_drawer` covers PROPERTIES,
---- and `drawer` covers LOGBOOK and any other drawer.
-local METADATA_QUERY = [[
-(property_drawer) @hide
-(drawer) @hide
-(plan) @hide
-]]
 
 ---@param opts { highlighter: OrgHighlighter }
 function OrgHideMetadata:new(opts)
@@ -56,32 +47,16 @@ function OrgHideMetadata:new(opts)
 end
 
 ---@param bufnr number
----@return table<number, boolean> map of 0-indexed line numbers to hide
+---@return table<number, boolean> map of 1-indexed line numbers to hide
 function OrgHideMetadata:_hidden_lines(bufnr)
   local tick = vim.api.nvim_buf_get_changedtick(bufnr)
   if self.cache[bufnr] and self.cache_tick[bufnr] == tick then
     return self.cache[bufnr]
   end
-
-  local hidden = {}
-  local ok, parser = pcall(vim.treesitter.get_parser, bufnr, 'org')
-  if ok and parser then
-    local trees = parser:parse()
-    local tree = trees and trees[1]
-    if tree and not tree:root():has_error() then
-      self.query = self.query or vim.treesitter.query.parse('org', METADATA_QUERY)
-      for _, node in self.query:iter_captures(tree:root(), bufnr, 0, -1) do
-        local start_row, _, end_row, end_col = node:range()
-        -- node:range() returns an exclusive end; the last owned line is end_row
-        -- unless the node ends at column 0 (i.e. on the following line).
-        local last_row = (end_col == 0) and (end_row - 1) or end_row
-        for l = start_row, last_row do
-          hidden[l] = true
-        end
-      end
-    end
-  end
-
+  -- Delegate to the shared detector so drawers + every planning line (including
+  -- a second DEADLINE/SCHEDULED line, which the treesitter `plan` node misses)
+  -- are hidden consistently with the viewer.
+  local hidden = OrgMetadata.metadata_lines(bufnr)
   self.cache[bufnr] = hidden
   self.cache_tick[bufnr] = tick
   return hidden
@@ -96,7 +71,7 @@ function OrgHideMetadata:on_line(bufnr, line)
     return
   end
   local hidden = self:_hidden_lines(bufnr)
-  if not hidden[line] then
+  if not hidden[line + 1] then
     return
   end
   -- Folded lines are rendered by foldtext(); overlay extmarks do not apply to

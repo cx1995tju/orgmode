@@ -1,4 +1,5 @@
 local config = require('orgmode.config')
+local OrgMetadata = require('orgmode.org.metadata')
 
 ---@alias OrgFoldtextLineValue false | { col: number, hl_group: string }
 
@@ -58,7 +59,7 @@ function OrgFoldtext:on_line(bufnr, line, winid)
   -- ellipsis would re-add "..." on top of that blank, so skip it for those folds.
   if vim.b[bufnr] and vim.b[bufnr].org_hide_metadata then
     local foldstart_text = vim.api.nvim_buf_get_lines(bufnr, line, line + 1, false)[1] or ''
-    if foldstart_text:match('^%s*:[%u_][%u_]+:') or foldstart_text:match('^%s*(DEADLINE|SCHEDULED|CLOSED)%s*: ') then
+    if foldstart_text:match('^%s*:[%u_][%u_]+:') or OrgMetadata.is_planning_line(foldstart_text) then
       return
     end
   end
