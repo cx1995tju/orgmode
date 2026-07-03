@@ -61,6 +61,12 @@ function Org:init()
   local Index = require('orgmode.files.index')
   self.files.index = Index:new()
   self.files.index:build_or_load(self.files:_files(true))
+
+  -- Build tag index from headline index
+  local TagIndex = require('orgmode.files.tag_index')
+  self.files.tag_index = TagIndex:new()
+  self.files.tag_index:build_or_load(self.files.index)
+
   self.files:load()
   self.links = require('orgmode.org.links'):new({ files = self.files })
   self.agenda = require('orgmode.agenda'):new({
@@ -93,6 +99,10 @@ function Org:reload(file)
   self:init()
   if self.files.index and file then
     self.files.index:rebuild_file(file)
+    -- Update tag index for this file
+    if self.files.tag_index then
+      self.files.tag_index:update_file(file, self.files.index)
+    end
   end
   return self.files:reload(file)
 end
