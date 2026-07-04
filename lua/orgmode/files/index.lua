@@ -29,7 +29,7 @@ function OrgIndex:load()
   f:close()
 
   local ok, data = pcall(vim.json.decode, content)
-  if not ok or not data or data.version ~= 3 then
+  if not ok or not data or data.version ~= 4 then
     return nil
   end
 
@@ -71,7 +71,7 @@ end
 ---@param todo_lookup? table<string, string>
 function OrgIndex:build(file_paths, todo_lookup)
   todo_lookup = todo_lookup or self:_build_todo_lookup()
-  self.data = { version = 3, files = {} }
+  self.data = { version = 4, files = {} }
 
   for _, filepath in ipairs(file_paths) do
     if not filepath:match('%.org_archive$') then
@@ -244,6 +244,7 @@ end
 ---@return table
 function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
   local file_category = filepath and filepath:match('([^/]+)%.org$') or ''
+  local file_title = nil -- #+TITLE directive
   local file_tags = {}
   local file_noinherit_tags = {}
   local file_noinherit_all = false  -- Flag to exclude all FILETAGS
@@ -273,6 +274,12 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
     local cat = line:match('^%s*#%+CATEGORY:%s*(.-)%s*$')
     if cat then
       file_category = cat
+      goto continue
+    end
+
+    local title_match = line:match('^%s*#%+TITLE:%s*(.-)%s*$')
+    if title_match then
+      file_title = title_match
       goto continue
     end
 
@@ -482,6 +489,7 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
   end
 
   return {
+    title = file_title,
     category = file_category,
     filetags = file_tags,
     disable_filetags_filter = disable_filetags_filter,
