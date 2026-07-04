@@ -345,6 +345,35 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
         table.remove(tag_stack)
       end
 
+      -- Pre-scan properties drawer to get NOINHERIT before computing inherited tags
+      local noinherit_all = false
+      local noinherit_tags = {}
+      local next_line_idx = line_nr + 1
+      local in_props = false
+      while next_line_idx <= #lines do
+        local next_line = lines[next_line_idx]
+        if next_line:match('^%s*:PROPERTIES:') then
+          in_props = true
+        elseif in_props and next_line:match('^%s*:END:') then
+          break
+        elseif in_props then
+          local key, val = next_line:match('^%s*:(%S+):%s*(.-)%s*$')
+          if key and key:upper() == 'NOINHERIT' then
+            local noinherit_val = val:lower()
+            if noinherit_val == '' or noinherit_val == 't' or noinherit_val == 'true' then
+              noinherit_all = true
+            else
+              noinherit_tags = utils.parse_tags_string(val)
+            end
+            break -- Found NOINHERIT, no need to continue scanning
+          end
+        elseif not next_line:match('^%s*') then
+          -- Non-indented line, properties drawer won't appear
+          break
+        end
+        next_line_idx = next_line_idx + 1
+      end
+
       local all_tags_map = {}
       -- Apply file-level NOINHERIT tags
       for _, t in ipairs(file_tags) do
@@ -397,8 +426,6 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
       }
 
       -- Store own tags and NOINHERIT info in tag_stack
-      local noinherit_all = false
-      local noinherit_tags = {}
       table.insert(tag_stack, {
         level = level,
         tags = vim.tbl_keys(own_tags_list),
