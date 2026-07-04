@@ -56,6 +56,7 @@ end
 ---@param org_index table Orgmode's index object
 function OrgTagIndex:build_from_org_index(org_index)
   local indexed_headlines = org_index:get_all_headlines()
+  local IndexedFileHeadline = require('orgmode.files.indexed_file_headline')
 
   self.data = {
     version = 1,
@@ -63,6 +64,67 @@ function OrgTagIndex:build_from_org_index(org_index)
     built_at = os.time(),
   }
 
+  -- First, add file-level headlines (FILETAGS) for each file
+  if org_index.data and org_index.data.files then
+    for filepath, file_data in pairs(org_index.data.files) do
+      -- Skip archive files
+      if filepath:match('%.org_archive$') then
+        goto continue_file
+      end
+
+      -- Create virtual file-level headline
+      local file_headline = IndexedFileHeadline:new(file_data, filepath)
+
+      -- Check if this file's FILETAGS should be filtered for tag searches
+      local disable_filter = file_data.disable_filetags_filter
+      local filetags = file_data.filetags or {}
+
+      -- Add FILETAGS to tag index (unless completely disabled)
+      if #filetags > 0 then
+        for _, tag in ipairs(filetags) do
+          -- Check if this specific tag is disabled
+          local should_filter = false
+          if disable_filter then
+            if #disable_filter == 0 then
+              -- Empty list means disable all FILETAGS
+              should_filter = true
+            else
+              -- Check if this tag is in disable list
+              should_filter = vim.tbl_contains(disable_filter, tag)
+            end
+          end
+
+          if not should_filter then
+            if not self.data.tags[tag] then
+              self.data.tags[tag] = {
+                count = 0,
+                files = {},
+                headlines = {},
+              }
+            end
+
+            self.data.tags[tag].count = self.data.tags[tag].count + 1
+            self.data.tags[tag].files[filepath] = true
+
+            -- Store file-level headline reference
+            table.insert(self.data.tags[tag].headlines, {
+              filename = filepath,
+              line = 1, -- File-level headline at line 1
+              title = file_data.category or vim.fn.fnamemodify(filepath, ':t:r'),
+              todo = '',
+              priority = '',
+              level = 0, -- Level 0 indicates file-level
+              is_file_level = true,
+            })
+          end
+        end
+      end
+
+      ::continue_file::
+    end
+  end
+
+  -- Then, add regular headlines
   for _, headline in ipairs(indexed_headlines) do
     -- Skip archived headlines
     if headline:is_archived() then
@@ -99,6 +161,7 @@ function OrgTagIndex:build_from_org_index(org_index)
           todo = todo,
           priority = priority,
           level = level,
+          is_file_level = false,
         })
       end
     end
@@ -130,7 +193,7 @@ function OrgTagIndex:update_file(filename, org_index)
       return f ~= filename
     end, info.files)
 
-    -- Remove headlines from this file
+    -- Remove headlines from this file (both file-level and regular)
     info.headlines = vim.tbl_filter(function(h)
       return h.filename ~= filename
     end, info.headlines)
@@ -145,6 +208,63 @@ function OrgTagIndex:update_file(filename, org_index)
   end
 
   -- Add new entries from orgmode index
+  local file_data = org_index.data and org_index.data.files[filename]
+  if not file_data then
+    return
+  end
+
+  -- Add file-level headlines (FILETAGS)
+  local IndexedFileHeadline = require('orgmode.files.indexed_file_headline')
+  local file_headline = IndexedFileHeadline:new(file_data, filename)
+
+  local disable_filter = file_data.disable_filetags_filter
+  local filetags = file_data.filetags or {}
+
+  -- Add FILETAGS to tag index (unless completely disabled)
+  if #filetags > 0 then
+    for _, tag in ipairs(filetags) do
+      -- Check if this specific tag is disabled
+      local should_filter = false
+      if disable_filter then
+        if #disable_filter == 0 then
+          -- Empty list means disable all FILETAGS
+          should_filter = true
+        else
+          -- Check if this tag is in disable list
+          should_filter = vim.tbl_contains(disable_filter, tag)
+        end
+      end
+
+      if not should_filter then
+        if not self.data.tags[tag] then
+          self.data.tags[tag] = {
+            count = 0,
+            files = {},
+            headlines = {},
+          }
+        end
+
+        self.data.tags[tag].count = self.data.tags[tag].count + 1
+
+        -- Add file to list if not already there
+        if not vim.tbl_contains(self.data.tags[tag].files, filename) then
+          table.insert(self.data.tags[tag].files, filename)
+        end
+
+        table.insert(self.data.tags[tag].headlines, {
+          filename = filename,
+          line = 1,
+          title = file_data.category or vim.fn.fnamemodify(filename, ':t:r'),
+          todo = '',
+          priority = '',
+          level = 0,
+          is_file_level = true,
+        })
+      end
+    end
+  end
+
+  -- Add regular headlines from this file
   local indexed_headlines = org_index:get_all_headlines()
 
   for _, headline in ipairs(indexed_headlines) do
@@ -180,6 +300,7 @@ function OrgTagIndex:update_file(filename, org_index)
             todo = todo,
             priority = priority,
             level = level,
+            is_file_level = false,
           })
         end
       end
