@@ -115,6 +115,12 @@ function Org:rebuild_index()
   local Index = require('orgmode.files.index')
   self.files.index = Index:new()
   self.files.index:build(self.files:_files(true))
+
+  -- Rebuild tag index from the new headline index
+  local TagIndex = require('orgmode.files.tag_index')
+  self.files.tag_index = TagIndex:new()
+  self.files.tag_index:build_or_load(self.files.index)
+
   local utils = require('orgmode.utils')
   local count = 0
   for _ in pairs(self.files.index.data.files) do
