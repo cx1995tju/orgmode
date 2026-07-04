@@ -141,7 +141,27 @@ function OrgTagIndex:build_from_org_index(org_index)
     -- Direct access to tags data
     local headline_data = headline._data
     if headline_data and headline_data.tags then
+      -- Check DISABLE_TAG_FILTER property
+      local disable_prop = headline:get_property('DISABLE_TAG_FILTER', false)
+      local disable_tags = nil
+
+      if disable_prop then
+        local prop_lower = disable_prop:lower()
+        if prop_lower == '' or prop_lower == 't' or prop_lower == 'true' then
+          -- Empty value: disable all tags for this headline
+          goto continue
+        else
+          -- Parse specific tags to disable
+          disable_tags = utils.parse_tags_string(disable_prop)
+        end
+      end
+
       for _, tag in ipairs(headline_data.tags) do
+        -- Skip if this tag is in the disable list
+        if disable_tags and vim.tbl_contains(disable_tags, tag) then
+          goto continue_tag
+        end
+
         if not self.data.tags[tag] then
           self.data.tags[tag] = {
             count = 0,
@@ -163,6 +183,8 @@ function OrgTagIndex:build_from_org_index(org_index)
           level = level,
           is_file_level = false,
         })
+
+        ::continue_tag::
       end
     end
 
@@ -277,7 +299,27 @@ function OrgTagIndex:update_file(filename, org_index)
 
       local headline_data = headline._data
       if headline_data and headline_data.tags then
+        -- Check DISABLE_TAG_FILTER property
+        local disable_prop = headline:get_property('DISABLE_TAG_FILTER', false)
+        local disable_tags = nil
+
+        if disable_prop then
+          local prop_lower = disable_prop:lower()
+          if prop_lower == '' or prop_lower == 't' or prop_lower == 'true' then
+            -- Empty value: skip all tags for this headline
+            goto continue_update
+          else
+            -- Parse specific tags to disable
+            disable_tags = utils.parse_tags_string(disable_prop)
+          end
+        end
+
         for _, tag in ipairs(headline_data.tags) do
+          -- Skip if this tag is in the disable list
+          if disable_tags and vim.tbl_contains(disable_tags, tag) then
+            goto continue_tag_update
+          end
+
           if not self.data.tags[tag] then
             self.data.tags[tag] = {
               count = 0,
@@ -302,8 +344,12 @@ function OrgTagIndex:update_file(filename, org_index)
             level = level,
             is_file_level = false,
           })
+
+          ::continue_tag_update::
         end
       end
+
+      ::continue_update::
     end
   end
 
