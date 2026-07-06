@@ -360,6 +360,10 @@ return {
       'clock.org_set_effort',
       { opts = { desc = 'org set effort', help_desc = 'Set effort estimate on current headline' } }
     ),
+    org_clock_report_recursive = m.action(
+      'clock.org_clock_report_recursive',
+      { opts = { desc = 'org clock report (recursive)', help_desc = 'Show recursive clock time report for current headline and children' } }
+    ),
     org_show_help = m.action('org_mappings.show_help', {
       args = { 'org' },
       opts = { desc = 'org show help', help_desc = 'Show this help' },

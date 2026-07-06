@@ -2,6 +2,7 @@ local Duration = require('orgmode.objects.duration')
 local utils = require('orgmode.utils')
 local Promise = require('orgmode.utils.promise')
 local Input = require('orgmode.ui.input')
+local ClockReportRecursive = require('orgmode.clock.report_recursive')
 
 ---@class OrgClock
 ---@field files OrgFiles
@@ -115,6 +116,24 @@ function Clock:org_set_effort()
     item:set_property('Effort', effort)
     return item
   end)
+end
+
+function Clock:org_clock_report_recursive()
+  local file = self.files:load_file_sync(utils.current_file_path())
+  if not file then
+    return utils.echo_error('Current file is not a valid org file')
+  end
+
+  -- Try to get closest headline
+  local headline = file:get_closest_headline_or_nil()
+
+  if headline then
+    -- Headline level report
+    ClockReportRecursive.show_report(headline, false)
+  else
+    -- File level report (cursor not on any headline)
+    ClockReportRecursive.show_report(file, true)
+  end
 end
 
 function Clock:get_statusline()
