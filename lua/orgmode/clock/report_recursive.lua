@@ -45,10 +45,12 @@ function ClockReportRecursive.calculate_recursive_time(headline)
 end
 
 ---@param file OrgFile
----@return number total_minutes, table report_data
+---@return number total_minutes, table report_data, table goal_data, table milestone_data
 function ClockReportRecursive.calculate_file_time(file)
   local total_minutes = 0
   local report_data = {}
+  local goal_data = {}
+  local milestone_data = {}
 
   -- Get only top-level headlines (not all headlines)
   local headlines = file:get_top_level_headlines()
@@ -60,10 +62,18 @@ function ClockReportRecursive.calculate_file_time(file)
     -- Add headline reports
     for _, entry in ipairs(headline_report) do
       table.insert(report_data, entry)
+
+      -- Check for goal and milestone tags
+      if entry.headline:has_tag('goal') then
+        table.insert(goal_data, entry)
+      end
+      if entry.headline:has_tag('milestone') then
+        table.insert(milestone_data, entry)
+      end
     end
   end
 
-  return total_minutes, report_data
+  return total_minutes, report_data, goal_data, milestone_data
 end
 
 ---@param str string
@@ -117,28 +127,39 @@ end
 ---@param headline_or_file OrgHeadline | OrgFile
 ---@param is_file_level boolean
 function ClockReportRecursive.show_report(headline_or_file, is_file_level)
-  local total_minutes, report_data, title
+  local total_minutes, report_data, goal_data, milestone_data, title
 
   if is_file_level then
     -- File level report
-    total_minutes, report_data = ClockReportRecursive.calculate_file_time(headline_or_file)
+    total_minutes, report_data, goal_data, milestone_data = ClockReportRecursive.calculate_file_time(headline_or_file)
     title = headline_or_file:get_category() or 'File'
   else
     -- Headline level report
     total_minutes, report_data = ClockReportRecursive.calculate_recursive_time(headline_or_file)
     title = headline_or_file:get_title()
+    goal_data = {}
+    milestone_data = {}
   end
 
   -- State to track show_zero preference
   local show_zero = false
 
-  -- Function to generate display lines
-  local function generate_lines(filtered_data, total)
+  -- Map line numbers to headline entries (for navigation)
+  local line_to_headline = {}
+
+  -- Function to generate display lines with multiple tables
+  local function generate_lines(filtered_data, filtered_goals, filtered_milestones, total)
     local lines = {}
+    line_to_headline = {} -- Reset mapping
+
     local title_line = string.format('* Clock Report: %s', title)
     table.insert(lines, title_line)
     table.insert(lines, '')
     table.insert(lines, 'Total time: ' .. Duration.from_minutes(total):to_string())
+    table.insert(lines, '')
+
+    -- Main file-level table
+    table.insert(lines, '** File-level Statistics')
     table.insert(lines, '')
 
     -- Calculate column widths for table format
@@ -183,10 +204,88 @@ function ClockReportRecursive.show_report(headline_or_file, is_file_level)
                    pad_to_width(children_str, children_width) .. ' | ' ..
                    pad_to_width(total_str, total_width)
       table.insert(lines, line)
+      -- Map this line to the headline
+      line_to_headline[#lines] = entry.headline
+    end
+
+    -- Goal table (only for file-level reports)
+    if is_file_level and #filtered_goals > 0 then
+      table.insert(lines, '')
+      table.insert(lines, '** Goal Headlines')
+      table.insert(lines, '')
+
+      -- Goal table header
+      local goal_header = pad_to_width('Headline', title_width) .. ' | ' ..
+                         pad_to_width('Own', own_width) .. ' | ' ..
+                         pad_to_width('Children', children_width) .. ' | ' ..
+                         pad_to_width('Total', total_width)
+      table.insert(lines, goal_header)
+      table.insert(lines, separator)
+
+      -- Add goal headlines
+      for _, entry in ipairs(filtered_goals) do
+        local level = entry.headline:get_level()
+        local indent = string.rep('  ', level - base_level)
+        local entry_title = entry.headline:get_title()
+
+        local available_title_width = title_width - vim.api.nvim_strwidth(indent)
+        local truncated_title = truncate_to_width(entry_title, available_title_width)
+        local full_title = indent .. truncated_title
+
+        local own_str = Duration.from_minutes(entry.own_time):to_string()
+        local children_str = Duration.from_minutes(entry.children_time):to_string()
+        local total_str = Duration.from_minutes(entry.total_time):to_string()
+
+        local line = pad_to_width(full_title, title_width) .. ' | ' ..
+                     pad_to_width(own_str, own_width) .. ' | ' ..
+                     pad_to_width(children_str, children_width) .. ' | ' ..
+                     pad_to_width(total_str, total_width)
+        table.insert(lines, line)
+        -- Map this line to the headline
+        line_to_headline[#lines] = entry.headline
+      end
+    end
+
+    -- Milestone table (only for file-level reports)
+    if is_file_level and #filtered_milestones > 0 then
+      table.insert(lines, '')
+      table.insert(lines, '** Milestone Headlines')
+      table.insert(lines, '')
+
+      -- Milestone table header
+      local milestone_header = pad_to_width('Headline', title_width) .. ' | ' ..
+                              pad_to_width('Own', own_width) .. ' | ' ..
+                              pad_to_width('Children', children_width) .. ' | ' ..
+                              pad_to_width('Total', total_width)
+      table.insert(lines, milestone_header)
+      table.insert(lines, separator)
+
+      -- Add milestone headlines
+      for _, entry in ipairs(filtered_milestones) do
+        local level = entry.headline:get_level()
+        local indent = string.rep('  ', level - base_level)
+        local entry_title = entry.headline:get_title()
+
+        local available_title_width = title_width - vim.api.nvim_strwidth(indent)
+        local truncated_title = truncate_to_width(entry_title, available_title_width)
+        local full_title = indent .. truncated_title
+
+        local own_str = Duration.from_minutes(entry.own_time):to_string()
+        local children_str = Duration.from_minutes(entry.children_time):to_string()
+        local total_str = Duration.from_minutes(entry.total_time):to_string()
+
+        local line = pad_to_width(full_title, title_width) .. ' | ' ..
+                     pad_to_width(own_str, own_width) .. ' | ' ..
+                     pad_to_width(children_str, children_width) .. ' | ' ..
+                     pad_to_width(total_str, total_width)
+        table.insert(lines, line)
+        -- Map this line to the headline
+        line_to_headline[#lines] = entry.headline
+      end
     end
 
     table.insert(lines, '')
-    table.insert(lines, 'Press q or Esc to close, z to toggle showing zero-time headlines')
+    table.insert(lines, 'Press q/Esc to close, z to toggle zero-time, Tab/Enter to jump to headline')
     if show_zero then
       table.insert(lines, '(Showing all headlines)')
     else
@@ -198,7 +297,9 @@ function ClockReportRecursive.show_report(headline_or_file, is_file_level)
 
   -- Initial display (filtered)
   local filtered_data = filter_zero_times(report_data, show_zero)
-  local lines = generate_lines(filtered_data, total_minutes)
+  local filtered_goals = filter_zero_times(goal_data, show_zero)
+  local filtered_milestones = filter_zero_times(milestone_data, show_zero)
+  local lines = generate_lines(filtered_data, filtered_goals, filtered_milestones, total_minutes)
 
   -- Create buffer in memory (no file)
   local bufnr = vim.api.nvim_create_buf(false, true) -- scratch buffer, listed=false
@@ -207,34 +308,82 @@ function ClockReportRecursive.show_report(headline_or_file, is_file_level)
   vim.api.nvim_buf_set_option(bufnr, 'modified', false)
   vim.api.nvim_buf_set_option(bufnr, 'bufhidden', 'wipe')
   vim.api.nvim_buf_set_option(bufnr, 'buflisted', false)
+  vim.api.nvim_buf_set_option(bufnr, 'filetype', 'org')
 
-  -- Calculate window size based on content
-  local win_height = math.min(#lines + 2, math.floor(vim.o.lines * 0.8))
-  local title_width = 40
-  local own_width = 10
-  local children_width = 12
-  local total_width = 10
-  local win_width = title_width + own_width + children_width + total_width + 11 -- 11 for separators and padding
-  win_width = math.min(win_width, math.floor(vim.o.columns * 0.9))
+  -- Calculate window height
+  local win_height = math.min(#lines + 1, math.floor(vim.o.lines * 0.4))
 
-  -- Open floating window
-  local win_row = math.floor((vim.o.lines - win_height) / 2)
-  local win_col = math.floor((vim.o.columns - win_width) / 2)
+  -- Open horizontal split above current window
+  vim.cmd('split')
+  local winnr = vim.api.nvim_get_current_win()
+  vim.api.nvim_win_set_buf(winnr, bufnr)
+  vim.api.nvim_win_set_height(winnr, win_height)
 
-  local winnr = vim.api.nvim_open_win(bufnr, true, {
-    relative = 'editor',
-    width = win_width,
-    height = win_height,
-    row = win_row,
-    col = win_col,
-    border = config.win_border or 'single',
-    style = 'minimal',
-  })
+  -- Helper function to get headline at current cursor position
+  local function get_headline_at_cursor()
+    local cursor_line = vim.api.nvim_win_get_cursor(winnr)[1]
+    return line_to_headline[cursor_line]
+  end
+
+  -- Helper function to jump to headline in another window (Tab behavior)
+  local function jump_to_headline_in_other_window()
+    local target_headline = get_headline_at_cursor()
+    if not target_headline then
+      return utils.echo_info('No headline at current line')
+    end
+
+    -- Find or create another window
+    local current_win = vim.api.nvim_get_current_win()
+    local all_wins = vim.api.nvim_list_wins()
+    local other_win = nil
+
+    -- Find first window that is not the report window
+    for _, win in ipairs(all_wins) do
+      if win ~= current_win then
+        other_win = win
+        break
+      end
+    end
+
+    -- If no other window exists, create a new split
+    if not other_win then
+      vim.cmd('wincmd p') -- Go to previous window (creates one if needed)
+      other_win = vim.api.nvim_get_current_win()
+      -- If still in report window, create a new split below
+      if other_win == current_win then
+        vim.cmd('belowright split')
+        other_win = vim.api.nvim_get_current_win()
+      end
+    end
+
+    -- Switch to the other window and jump to headline
+    vim.api.nvim_set_current_win(other_win)
+    utils.goto_headline(target_headline)
+
+    -- Return to report window
+    vim.api.nvim_set_current_win(current_win)
+  end
+
+  -- Helper function to jump to headline and close report (Enter behavior)
+  local function jump_to_headline_and_close()
+    local target_headline = get_headline_at_cursor()
+    if not target_headline then
+      return utils.echo_info('No headline at current line')
+    end
+
+    -- Close report window first
+    vim.api.nvim_win_close(winnr, true)
+
+    -- Jump to headline in current window
+    utils.goto_headline(target_headline)
+  end
 
   -- Function to refresh display
   local function refresh_display()
     filtered_data = filter_zero_times(report_data, show_zero)
-    lines = generate_lines(filtered_data, total_minutes)
+    filtered_goals = filter_zero_times(goal_data, show_zero)
+    filtered_milestones = filter_zero_times(milestone_data, show_zero)
+    lines = generate_lines(filtered_data, filtered_goals, filtered_milestones, total_minutes)
 
     -- Make buffer modifiable temporarily to update content
     vim.api.nvim_buf_set_option(bufnr, 'modifiable', true)
@@ -257,6 +406,16 @@ function ClockReportRecursive.show_report(headline_or_file, is_file_level)
     show_zero = not show_zero
     refresh_display()
   end, { buffer = bufnr, noremap = true, silent = true, desc = 'Toggle showing zero-time headlines' })
+
+  -- Tab: Jump to headline in another window (keep report window open)
+  vim.keymap.set('n', '<Tab>', function()
+    jump_to_headline_in_other_window()
+  end, { buffer = bufnr, noremap = true, silent = true, desc = 'Jump to headline in another window' })
+
+  -- Enter: Jump to headline and close report window
+  vim.keymap.set('n', '<CR>', function()
+    jump_to_headline_and_close()
+  end, { buffer = bufnr, noremap = true, silent = true, desc = 'Jump to headline and close report' })
 end
 
 return ClockReportRecursive
