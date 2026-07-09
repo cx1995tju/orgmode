@@ -59,8 +59,10 @@ function OrgIndex:build_or_load(file_paths)
 
   local existing = self:load()
   if existing then
-    self:_update_existing(existing, file_paths, todo_lookup)
-    self:save()
+    local dirty = self:_update_existing(existing, file_paths, todo_lookup)
+    if dirty then
+      self:save()
+    end
     return existing
   end
 
@@ -195,6 +197,7 @@ end
 
 ---@private
 function OrgIndex:_update_existing(existing, file_paths, todo_lookup)
+  local dirty = false
   local path_set = {}
   for _, p in ipairs(file_paths) do
     if not p:match('%.org_archive$') then
@@ -204,14 +207,17 @@ function OrgIndex:_update_existing(existing, file_paths, todo_lookup)
       local mtime = stat and stat.mtime.sec or 0
       if not file_data or file_data.mtime ~= mtime then
         existing.files[p] = self:_parse_file(p, todo_lookup)
+        dirty = true
       end
     end
   end
   for filepath, _ in pairs(existing.files) do
     if not path_set[filepath] then
       existing.files[filepath] = nil
+      dirty = true
     end
   end
+  return dirty
 end
 
 ---@private

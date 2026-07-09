@@ -58,16 +58,28 @@ function Org:init()
     :new({
       paths = require('orgmode.config').org_agenda_files,
     })
-  local Index = require('orgmode.files.index')
-  self.files.index = Index:new()
-  self.files.index:build_or_load(self.files:_files(true))
+  -- Create the index/tag-index objects (cheap) but DEFER the expensive build
+  -- (decode the multi-MB cache JSON + fs_stat every agenda file) to the
+  -- background. Every reader guards on `self.data`, so before the build
+  -- finishes they return empty results -- no crashes. The build completes
+  -- within a few hundred ms, well before any user action (agenda/capture/
+  -- search) needs it. This keeps `init()` off the perceived open-file path
+  -- (e.g. org-roam patching `org_mappings` on FileType no longer pays it).
+  self.files.index = require('orgmode.files.index'):new()
+  self.files.tag_index = require('orgmode.files.tag_index'):new()
+  vim.schedule(function()
+    self.files.index:build_or_load(self.files:_files(true))
+    self.files.tag_index:build_or_load(self.files.index)
+  end)
 
-  -- Build tag index from headline index
-  local TagIndex = require('orgmode.files.tag_index')
-  self.files.tag_index = TagIndex:new()
-  self.files.tag_index:build_or_load(self.files.index)
-
-  self.files:load()
+  -- Defer to the next event-loop tick. `Promise.map`'s executor pumps the
+  -- first `concurrency` (50) load_file calls synchronously, which blocks
+  -- ~200ms+ for large corpora. files:load is async-by-design (its promise is
+  -- discarded here and never awaited in init), so kicking it off one tick
+  -- later keeps that contract while removing the synchronous prefix.
+  vim.schedule(function()
+    self.files:load()
+  end)
   self.links = require('orgmode.org.links'):new({ files = self.files })
   self.agenda = require('orgmode.agenda'):new({
     files = self.files,
@@ -151,7 +163,13 @@ function Org:setup_autocmds()
     pattern = 'org',
     group = org_augroup,
     callback = function()
-      self:reload(vim.fn.expand('<afile>:p'))
+      -- Defer the per-file reload so it never blocks the FileType event /
+      -- UIEnter. <afile> is expanded here because it is only valid inside
+      -- this callback, not after the schedule.
+      local file = vim.fn.expand('<afile>:p')
+      vim.schedule(function()
+        self:reload(file)
+      end)
     end,
   })
   vim.api.nvim_create_autocmd('ColorScheme', {
