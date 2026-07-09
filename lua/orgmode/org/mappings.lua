@@ -918,25 +918,31 @@ function OrgMappings:open_at_point()
       vim.schedule(function()
         self.links:follow(target)
       end)
-      return
+      return true
     else
       -- 如果不是带 target 的格式，按原样执行
-      return self.links:follow(url)
+      self.links:follow(url)
+      return true
     end
   end
 
   local date = self:_get_date_under_cursor()
   if date then
-    return self.agenda:open_day(date)
+    self.agenda:open_day(date)
+    return true
   end
 
   local footnote = Footnote.at_cursor()
   if footnote then
     if footnote.is_reference then
-      return self:_jump_to_footnote_definition(footnote)
+      self:_jump_to_footnote_definition(footnote)
+    else
+      self:_jump_to_footnote_reference(footnote)
     end
-    return self:_jump_to_footnote_reference(footnote)
+    return true
   end
+
+  return false
 end
 
 function OrgMappings:_jump_to_footnote_reference(footnote_definition)
