@@ -375,30 +375,42 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
       end
 
       local all_tags_map = {}
-      -- Apply file-level NOINHERIT tags
+      -- First, collect all potential inherited tags (FILETAGS + parent tags)
+      local inherited_tags_map = {}
+
+      -- Add FILETAGS to inherited tags
       for _, t in ipairs(file_tags) do
-        -- If file_noinherit_all is true, exclude all FILETAGS
-        -- Otherwise, check if this specific tag is in file_noinherit_tags
         local should_exclude = file_noinherit_all or vim.tbl_contains(file_noinherit_tags, t)
         if not should_exclude then
-          all_tags_map[t] = true
+          inherited_tags_map[t] = true
         end
       end
+
+      -- Add parent tags from tag_stack
       for _, entry in ipairs(tag_stack) do
         for _, t in ipairs(entry.tags) do
-          -- Check if this tag should be excluded based on parent's NOINHERIT
-          local should_exclude = false
-          if entry.noinherit_all then
-            -- Parent has NOINHERIT set to true/empty, exclude all its tags
-            should_exclude = true
-          elseif entry.noinherit_tags and #entry.noinherit_tags > 0 then
-            -- Parent has specific NOINHERIT tags
-            should_exclude = vim.tbl_contains(entry.noinherit_tags, t)
-          end
-          if not should_exclude then
-            all_tags_map[t] = true
+          inherited_tags_map[t] = true
+        end
+      end
+
+      -- Now apply NOINHERIT exclusions from all parents
+      for _, entry in ipairs(tag_stack) do
+        if entry.noinherit_all then
+          -- Parent excludes all its tags - remove all tags that came from this parent
+          -- Since we can't distinguish source, exclude all inherited tags
+          inherited_tags_map = {}
+          break
+        elseif entry.noinherit_tags and #entry.noinherit_tags > 0 then
+          -- Parent excludes specific tags
+          for _, excluded_tag in ipairs(entry.noinherit_tags) do
+            inherited_tags_map[excluded_tag] = nil
           end
         end
+      end
+
+      -- Copy inherited tags to all_tags_map
+      for t, _ in pairs(inherited_tags_map) do
+        all_tags_map[t] = true
       end
       local own_tags_list = {}
       for _, t in ipairs(tags) do
@@ -425,10 +437,11 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
         archived = all_tags_map['ARCHIVE'] ~= nil,
       }
 
-      -- Store own tags and NOINHERIT info in tag_stack
+      -- Store all tags (including inherited) and NOINHERIT info in tag_stack
+      -- This ensures children can properly filter inherited tags based on parent's NOINHERIT
       table.insert(tag_stack, {
         level = level,
-        tags = vim.tbl_keys(own_tags_list),
+        tags = vim.tbl_keys(all_tags_map),  -- Store all tags, not just own_tags
         noinherit_all = noinherit_all,
         noinherit_tags = noinherit_tags
       })

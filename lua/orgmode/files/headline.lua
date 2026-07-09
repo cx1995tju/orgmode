@@ -699,7 +699,7 @@ function Headline:_apply_noinherit_exclusions(tags, parent_section)
         local noinherit_value = noinherit_prop:lower()
         -- If value is empty, 't', or 'true', exclude all parent tags from this headline
         if noinherit_value == '' or noinherit_value == 't' or noinherit_value == 'true' then
-          -- Get this parent's own tags
+          -- Get this parent's own tags (tags defined directly on this headline)
           local parent_own_tags = headline:get_own_tags()
           -- Remove these tags from the inheritance chain
           tags = vim.tbl_filter(function(tag)
@@ -707,6 +707,7 @@ function Headline:_apply_noinherit_exclusions(tags, parent_section)
           end, tags)
         else
           -- Otherwise, parse the value as specific tags to exclude
+          -- These can be tags inherited by the parent (like FILETAGS) or the parent's own tags
           local excluded_tags = utils.parse_tags_string(noinherit_prop)
           tags = vim.tbl_filter(function(tag)
             return not vim.tbl_contains(excluded_tags, tag)
