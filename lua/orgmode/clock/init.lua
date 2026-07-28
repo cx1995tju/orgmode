@@ -3,6 +3,7 @@ local utils = require('orgmode.utils')
 local Promise = require('orgmode.utils.promise')
 local Input = require('orgmode.ui.input')
 local ClockReportRecursive = require('orgmode.clock.report_recursive')
+local ClockReportDirectory = require('orgmode.clock.report_directory')
 
 ---@class OrgClock
 ---@field files OrgFiles
@@ -134,6 +135,20 @@ function Clock:org_clock_report_recursive()
     -- File level report (cursor not on any headline)
     ClockReportRecursive.show_report(file, true)
   end
+end
+
+function Clock:org_clock_report_directory()
+  local current_path = utils.current_file_path()
+  if current_path == '' then
+    return utils.echo_error('Current buffer has no file path')
+  end
+
+  local dir = vim.fn.fnamemodify(current_path, ':p:h')
+  if dir == '' or not vim.uv.fs_stat(dir) then
+    return utils.echo_error('Cannot resolve directory of current file')
+  end
+
+  ClockReportDirectory.show_report(self.files, dir)
 end
 
 function Clock:get_statusline()

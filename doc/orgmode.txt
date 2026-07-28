@@ -1261,6 +1261,46 @@ setting this variable to `{'MYTAG'}`, second and third headline would have only
 `CHILDTAG`, where `MYTAG` would not be inherited.
 
 
+File-level tag directives                  *orgmode-File-level-tag-directives*
+
+The following in-buffer `#+` directives are parsed from each org file and
+complement the tag settings above. They are written near the top of the file,
+e.g. `#+FILETAGS: :work:project:`.
+
+
+                                                     *orgmode-`#+FILETAGS:`*
+
+
+`#+FILETAGS:`                          Tags applied to every headline in the file. These are also
+                                       indexed by the tag reverse index so that agenda tag queries resolve instantly
+                                       without re-scanning files.
+
+
+                                                    *orgmode-`#+NOINHERIT:`*
+
+
+`#+NOINHERIT:`                         Controls file-level tag inheritance. Leave the value empty
+                                       (or `t` / `true`) to block inheritance of **all** file-level tags; otherwise
+                                       list specific tags, e.g. `#+NOINHERIT: work`, to block only those from being
+                                       inherited by child headlines.
+
+
+                                      *orgmode-`#+DISABLE_FILETAGS_FILTER:`*
+
+
+`#+DISABLE_FILETAGS_FILTER:`           Excludes the listed file tags from agenda tag
+                                       filtering. Leave the value empty to exclude **all** filetags of that file from
+                                       the filter, or list specific tags to disable individually.
+
+
+
+In addition to the file-level directives above, a single headline can opt out
+of tag filtering through the `DISABLE_TAG_FILTER` headline property. Set it
+inside the headline's `PROPERTIES` drawer: leave the value empty (or `t` /
+`true`) to disable filtering for **all** of that headline's tags, or list
+specific tags to disable individually, e.g. `:DISABLE_TAG_FILTER: work:`.
+
+
 MAPPINGS                                      *orgmode-configuration-mappings*
 
 Mappings try to mimic some of the Orgmode mappings, but since Orgmode uses
@@ -2148,6 +2188,32 @@ Set effort estimate property on for current headline. See |orgmode-clocking|
 for more details.
 
 
+org_clock_report_recursive                *orgmode-org_clock_report_recursive*
+
+- Mapped to: `<Leader>oxr`
+
+Show a recursive clock-time report for the headline under cursor together with
+all of its children, or for the whole file when the cursor is not on a
+headline. The report opens in a horizontal split above the current window and
+shows `Own` / `Children` / `Total` columns per headline. Files additionally
+render separate `Goal` and `Milestone` tables for headlines carrying those
+tags. Press `q` or `Esc` to close, `z` to toggle zero-time headlines, `Tab` to
+jump to a headline in another window, or `Enter` to jump and close the report.
+
+
+org_clock_report_directory                *orgmode-org_clock_report_directory*
+
+- Mapped to: `<Leader>oxd`
+
+Show a clock-time report aggregated across every org file located in the
+current file's directory. The directory is scanned recursively (including
+`.org_archive` files) and each file's total clocked time is computed using the
+same recursive headline accounting as `org_clock_report_recursive`. The report
+opens in a horizontal split listing one `Total` per file. Press `q` or `Esc` to
+close, `z` to toggle zero-time files, `Tab` to open a file in another window,
+or `Enter` to open the file and close the report.
+
+
 org_babel_tangle                                    *orgmode-org_babel_tangle*
 
 - Mapped to: `<leader>obt`
@@ -2161,6 +2227,31 @@ org_show_help                                          *orgmode-org_show_help*
 - Mapped to: `g?`
 
 Show help popup with mappings
+
+
+org_toggle_hide_metadata                    *orgmode-org_toggle_hide_metadata*
+
+- Mapped to: `<Leader>oH`
+
+Toggle hiding of `PROPERTIES`, `LOGBOOK`, `DEADLINE` and `SCHEDULED` metadata
+lines in the current buffer. When enabled, folded drawers also collapse to a
+blank row.
+
+
+org_fold_drawers                                    *orgmode-org_fold_drawers*
+
+- Mapped to: `<Leader>ofd`
+
+Fold every `PROPERTIES`, `LOGBOOK` and custom drawer in the current buffer.
+Headlines are left untouched.
+
+
+org_viewer                                                *orgmode-org_viewer*
+
+- Mapped to: `<Leader>ov`
+
+Open a floating, read-only viewer of the current org file with all metadata
+lines omitted, useful for a clean reading view of the buffer content.
 
 These mappings live under `mappings.org`, and can be changed like this:
 

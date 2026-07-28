@@ -153,6 +153,8 @@
 ---@field org_clock_cancel? OrgMappingValue Default: '<prefix>xq'
 ---@field org_clock_goto? OrgMappingValue Default: '<prefix>xj'
 ---@field org_set_effort? OrgMappingValue Default: '<prefix>xe'
+---@field org_clock_report_recursive? OrgMappingValue Default: '<prefix>xr'
+---@field org_clock_report_directory? OrgMappingValue Default: '<prefix>xd'
 ---@field org_show_help? OrgMappingValue Default: 'g?'
 ---@field org_babel_tangle? OrgMappingValue Default: '<prefix>bt'
 

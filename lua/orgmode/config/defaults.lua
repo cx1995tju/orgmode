@@ -201,6 +201,7 @@ local DefaultConfig = {
       org_clock_goto = '<prefix>xj',
       org_set_effort = '<prefix>xe',
       org_clock_report_recursive = '<prefix>xr',
+      org_clock_report_directory = '<prefix>xd',
       org_show_help = 'g?',
       org_babel_tangle = '<prefix>bt',
       org_toggle_hide_metadata = '<prefix>H',

@@ -364,6 +364,10 @@ return {
       'clock.org_clock_report_recursive',
       { opts = { desc = 'org clock report (recursive)', help_desc = 'Show recursive clock time report for current headline and children' } }
     ),
+    org_clock_report_directory = m.action(
+      'clock.org_clock_report_directory',
+      { opts = { desc = 'org clock report (directory)', help_desc = 'Show clock time report for all org files in current file directory' } }
+    ),
     org_show_help = m.action('org_mappings.show_help', {
       args = { 'org' },
       opts = { desc = 'org show help', help_desc = 'Show this help' },
