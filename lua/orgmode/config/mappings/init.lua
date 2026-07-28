@@ -228,6 +228,10 @@ return {
       'org_mappings.open_at_point',
       { opts = { desc = 'org open', help_desc = 'Open hyperlink or date under cursor' } }
     ),
+    org_open_pdf = m.action(
+      'org_mappings.open_pdf',
+      { opts = { desc = 'org open pdf', help_desc = 'Open the PDF/page in the :PDF:/:PAGE: properties of the current headline' } }
+    ),
     org_edit_special = m.action(
       'org_mappings.edit_special',
       { opts = { desc = 'org edit special', help_desc = 'Edit the source block under the cursor in another buffer' } }

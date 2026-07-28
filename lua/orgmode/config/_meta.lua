@@ -58,6 +58,18 @@
 ---@class OrgHyperlinksConfig
 ---@field sources OrgLinkType[]
 
+---@class OrgPdfNotesConfig
+---@field enabled? boolean Enable the PDF-note integration (capture template + open-in-viewer). Default: true
+---@field pdf_directories? string[] Directories where your PDFs live; used to resolve relative :PDF: property paths. Default: {}
+---@field notes_directory? string Search root for per-PDF note files. A PDF `<stem>.pdf` pairs with the first `<stem>.org` (or `<stem>/index.org`) found under here. Empty falls back to org_default_notes_file. Default: ''
+---@field viewer? string Path to the viewer executable (e.g. sioyek) used to open PDFs from a headline. Default: 'sioyek'
+---@field viewer_engine? string Override the viewer adapter by name (e.g. 'sioyek'). Empty auto-detects from the executable's basename; unknown names fall back to the generic flag-driven adapter. Default: ''
+---@field viewer_page_flag? string CLI flag used to pass the page number (generic adapter). Default: '--page'
+---@field viewer_reuse_flag? string CLI flag to reuse the running viewer window (generic adapter). Sioyek uses `--reuse-window`. Set to '' to disable. Default: '--reuse-window'
+---@field focus_text_chars? number Max CHARACTERS (UTF-8/CJK-safe) of the quote block's first line passed to sioyek `--focus-text` for highlighting. Short matches more reliably than long. Default: 8
+---@field auto_open_notes? boolean When true, :OrgPdfFollow opens the notes file in a vertical split if no window shows it. Default: true
+---@field state_file? string Path the Sioyek bridge writes capture context to. Default: '' ($TMPDIR/org-pdf-capture.json)
+
 ---@class OrgMappingsAgenda
 ---@field org_agenda_later? OrgMappingValue Default: 'f'
 ---@field org_agenda_earlier? OrgMappingValue Default: 'b'
@@ -117,6 +129,7 @@
 ---@field org_toggle_checkbox? OrgMappingValue Default: '<C-Space>'
 ---@field org_toggle_heading? OrgMappingValue Default: '<prefix>*'
 ---@field org_open_at_point? OrgMappingValue Default: '<prefix>o'
+---@field org_open_pdf? OrgMappingValue Open the PDF (and page) named in the current headline's :PDF:/:PAGE: properties. Default: '<prefix>P'
 ---@field org_edit_special? OrgMappingValue Default: "<prefix>'"
 ---@field org_add_note? OrgMappingValue Default: '<prefix>na'
 ---@field org_cycle? OrgMappingValue Default: '<TAB>'
@@ -200,6 +213,7 @@
 ---@class OrgConfigOpts
 ---@field org_agenda_files? string | string[] Path(s) to org files. Can be a glob pattern (example: `~/org/**/*`). Default: {}
 ---@field org_default_notes_file? string Path to default file for captures. Default: ''
+---@field org_pdf_notes? OrgPdfNotesConfig PDF-note integration with an external viewer (e.g. sioyek): capture template, per-PDF note files, and headline->PDF jump. Default: see OrgPdfNotesConfig
 ---@field org_todo_keywords? string[] List of todo/done states, separated by `|`. Default: { 'TODO', '|', 'DONE' }
 ---@field org_todo_repeat_to_state? string | nil An `org_todo_keywords` todo entry to use as a "starting" state for repeatable todos. Defaults to first todo state
 ---@field org_todo_keyword_faces? table<string, string> Custom faces (colors) for todo keywords. Default: {}
@@ -210,7 +224,7 @@
 ---@field org_agenda_start_day? string | nil Offset applied to the `org_agenda_start_on_weekday` in format `+1d`, `+2w`, etc. Default: nil
 ---@field calendar_week_start_day? 0 | 1 From which day to start the week in the Calendar. 0 is Sunday, 1 is Monday. Default: 1
 ---@field calendar? OrgCalendarSettings Calendar settings
----@field org_capture_templates? table<string, OrgCaptureTemplateOpts> Templates for capture. Default: { t = { description = 'Task', template = '* TODO %?\n  %u' } }
+---@field org_capture_templates? table<string, OrgCaptureTemplateOpts> Templates for capture. Default: { t = { description = 'Task', template = '* TODO %?\n  %u' }, p = { description = 'PDF note', template = '* %^{Note} :pdf:\n:PROPERTIES:\n:PDF:    %^{PDF path}\n:PAGE:   %^{Page}\n:END:\n%?' } }
 ---@field org_startup_folded? 'overview' | 'content' | 'showeverything' |'inherit' How many levels of headings to show when opening a file. Default: 'overview'
 ---@field org_agenda_skip_scheduled_if_done? boolean If true, scheduled entries marked as done will not be shown in the agenda. Default: false
 ---@field org_agenda_skip_deadline_if_done? boolean If true, deadline entries marked as done will not be shown in the agenda. Default: false

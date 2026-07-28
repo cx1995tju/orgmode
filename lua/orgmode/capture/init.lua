@@ -1,6 +1,7 @@
 local utils = require('orgmode.utils')
 local fs = require('orgmode.utils.fs')
 local config = require('orgmode.config')
+local pdf_notes = require('orgmode.pdf_notes')
 local Templates = require('orgmode.capture.templates')
 local Template = require('orgmode.capture.template')
 local Menu = require('orgmode.ui.menu')
@@ -206,7 +207,6 @@ function Capture:_refile_from_capture_buffer(opts)
   if self.on_post_refile then
     self.on_post_refile(self, opts)
   end
-  utils.echo_info(('Wrote %s'):format(destination_file.filename))
   self:kill(false, opts.capture_window.id)
   return true
 end
@@ -695,6 +695,191 @@ function Capture:_create_prompt(templates)
   menu:add_option({ label = 'Quit', key = 'q' })
   menu:add_separator({ icon = ' ', length = 1 })
   return menu:open()
+end
+
+---Open a PDF-note capture anchored to a PDF path / page / selection.
+---Called by the `OrgPdfCapture` user command (driven by the Sioyek bridge)
+---or programmatically via `require('orgmode').action('capture.open_pdf_note', opts)`.
+---@param opts? { pdf_path?: string, page?: string|number, selection?: string }
+---If no fields are provided, the bridge state file (org_pdf_notes.state_file) is read instead.
+function Capture:open_pdf_note(opts)
+  opts = opts or {}
+  if opts.pdf_path == nil and opts.page == nil and opts.selection == nil then
+    opts = self:_read_pdf_state() or opts
+  end
+
+  local pdf_path = opts.pdf_path or ''
+  local page = opts.page ~= nil and tostring(opts.page) or ''
+  local selection = opts.selection or ''
+  local cfg = config.org_pdf_notes or {}
+
+  -- Store only the basename in :PDF:; org_open_pdf resolves it against
+  -- pdf_directories. This keeps the notes file portable across machines.
+  local pdf_basename = pdf_path ~= '' and vim.fn.fnamemodify(pdf_path, ':t') or ''
+
+  local target = pdf_notes.find_notes_file(pdf_path, cfg, self.files:all())
+  self:_ensure_notes_file(target, pdf_path)
+
+  -- Open the notes file in the current window BEFORE the capture window opens,
+  -- so once the capture is finalized (and the capture window closes) the notes
+  -- file is visible underneath. The capture opens as a split on top; the refile
+  -- then writes the new headline straight into this buffer.
+  pcall(vim.cmd, 'edit ' .. vim.fn.fnameescape(target))
+
+  -- One headline per note, titled by page so notes are distinguishable at a
+  -- glance and follow_pdf_page can land on a recognizable headline. The page is
+  -- 1-indexed (the bridge normalises sioyek's zero-indexed %{page_number} by
+  -- +1), matching the sioyek UI and the --page flag the nvim->sioyek jump uses.
+  local headline = page ~= '' and ('* p.' .. page .. ' :pdf:') or '* %? :pdf:'
+  local content = {
+    headline,
+    ':PROPERTIES:',
+    ':PDF:    ' .. pdf_basename,
+    ':PAGE:   ' .. page,
+    ':END:',
+    '',
+  }
+  -- Selection is optional: PDFs that disallow copying send an empty selection,
+  -- in which case we skip the quote block and the headline's page is the only
+  -- reference.
+  if selection ~= '' then
+    table.insert(content, '#+begin_quote')
+    for _, line in ipairs(vim.split(selection, '\n', { plain = true })) do
+      table.insert(content, line)
+    end
+    table.insert(content, '#+end_quote')
+    table.insert(content, '')
+  end
+  -- Cursor lands at the end for the user's own notes (only when we already used
+  -- the page as the title; otherwise %? is in the headline).
+  if page ~= '' then
+    table.insert(content, '%?')
+  end
+
+  local template = Template:new({
+    description = 'PDF note',
+    template = content,
+    target = target,
+  })
+  return self:open_template(template)
+end
+
+---Jump the cursor to the PDF-note headline for `page` in the matching notes
+---file. Driven by the Sioyek page-sync bridge (`:OrgPdfFollow`): bind Sioyek's
+---page-navigation keys to chain `_pdf_sync` so each page turn follows in nvim.
+---@param opts? { pdf_path?: string, page?: string|number }
+function Capture:follow_pdf_page(opts)
+  opts = opts or {}
+  if opts.pdf_path == nil and opts.page == nil then
+    opts = self:_read_pdf_state() or opts
+  end
+  local pdf_path = opts.pdf_path or ''
+  local page = opts.page ~= nil and tostring(opts.page) or ''
+  if page == '' then
+    return utils.echo_error('OrgPdfFollow: no page given')
+  end
+  local cfg = config.org_pdf_notes or {}
+  local notes = pdf_notes.find_notes_file(pdf_path, cfg, self.files:all())
+  if vim.fn.filereadable(notes) == 0 then
+    return utils.echo_error(('No notes file for %s'):format(pdf_path ~= '' and vim.fn.fnamemodify(pdf_path, ':t') or 'this PDF'))
+  end
+
+  -- Reuse a window already showing the notes file; otherwise open one (once).
+  local bufnr = vim.fn.bufadd(notes)
+  vim.fn.bufload(bufnr)
+  local win = nil
+  for _, w in ipairs(vim.api.nvim_list_wins()) do
+    if vim.api.nvim_win_is_valid(w) and vim.api.nvim_win_get_buf(w) == bufnr then
+      win = w
+      break
+    end
+  end
+  if not win then
+    if cfg.auto_open_notes == false then
+      return utils.echo_info(('Notes for p.%s: %s'):format(page, vim.fn.fnamemodify(notes, ':t')))
+    end
+    vim.cmd('vsplit')
+    win = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_set_buf(win, bufnr)
+  end
+  vim.api.nvim_set_current_win(win)
+
+  local file = self.files:load_file_sync(notes)
+  if not file then
+    return utils.echo_error(('Could not parse notes file: %s'):format(notes))
+  end
+  local line = self:_headline_line_for_page(file, page)
+  if line then
+    vim.api.nvim_win_set_cursor(win, { line, 0 })
+    -- Reveal the headline (zv) then centre it (zz) so the followed note stays
+    -- in view on every page turn.
+    vim.cmd('normal! zvzz')
+    utils.echo_info(('%s · p.%s'):format(vim.fn.fnamemodify(notes, ':t'), page))
+  else
+    utils.echo_info(('No headline for page %s in %s'):format(page, vim.fn.fnamemodify(notes, ':t')))
+  end
+end
+
+---Find the line of the headline describing `page`: exact :PAGE: match first,
+---else the nearest preceding headline with a numeric :PAGE: <= page.
+---@private
+---@param file OrgFile
+---@param page string
+---@return number|nil
+function Capture:_headline_line_for_page(file, page)
+  local exact = file:find_headlines_with_property('PAGE', page)
+  if exact[1] then
+    return exact[1]:get_range().start_line
+  end
+  local target = tonumber(page)
+  if not target then
+    return nil
+  end
+  local best_line, best_page
+  for _, h in ipairs(file:get_headlines()) do
+    local hp = tonumber(h:get_property('PAGE') or '')
+    if hp and hp <= target and (not best_page or hp > best_page) then
+      best_page = hp
+      best_line = h:get_range().start_line
+    end
+  end
+  return best_line
+end
+
+---Create the notes file with a minimal scaffold if it doesn't exist.
+---@private
+---@param target string
+---@param pdf_path string
+function Capture:_ensure_notes_file(target, pdf_path)
+  if vim.fn.filereadable(target) == 1 then
+    return
+  end
+  vim.fn.mkdir(vim.fn.fnamemodify(target, ':h'), 'p')
+  local title = (pdf_path and pdf_path ~= '') and vim.fn.fnamemodify(pdf_path, ':t:r') or 'PDF Notes'
+  vim.fn.writefile({ '#+TITLE: ' .. title, '' }, target)
+end
+
+---Read (and consume) the bridge state file written by the Sioyek helper script.
+---@private
+---@return { pdf_path: string, page: string, selection: string } | nil
+function Capture:_read_pdf_state()
+  local cfg = config.org_pdf_notes or {}
+  local path = (cfg.state_file and cfg.state_file ~= '') and cfg.state_file
+    or ((os.getenv('TMPDIR') or '/tmp') .. '/org-pdf-capture.json')
+  path = vim.fn.expand(path)
+  if vim.fn.filereadable(path) == 0 then
+    return nil
+  end
+  local ok, data = pcall(vim.json.decode, table.concat(vim.fn.readfile(path), '\n'))
+  vim.fn.delete(path)
+  if not ok or type(data) ~= 'table' then
+    return nil
+  end
+  return {
+    pdf_path = data.pdf_path or '',
+    page = data.page or '',
+    selection = data.selection or '',
+  }
 end
 
 return Capture

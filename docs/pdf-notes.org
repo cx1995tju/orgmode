@@ -1,0 +1,188 @@
+# PDF notes with Sioyek
+
+A bidirectional bridge between [[https://sioyek.org][Sioyek]] and nvim-orgmode:
+each PDF note is one headline titled by its page and carrying =:PDF:= / =:PAGE:=
+properties. The two sides stay in sync — flip a page in Sioyek and nvim jumps to
+that page's note; jump from a note and Sioyek opens the PDF at that page.
+
+* Configure
+
+#+begin_src lua
+require('orgmode').setup({
+  org_agenda_files = { '~/org/**/*' },        -- notes files live here
+  org_default_notes_file = '~/org/refile.org',
+  org_pdf_notes = {
+    pdf_directories = { '~/Documents/papers' }, -- where the PDFs live
+    notes_directory = '~/org/pdf',              -- search root for notes files
+    viewer = '/Applications/sioyek.app/Contents/MacOS/sioyek',
+    viewer_page_flag = '--page',
+    viewer_reuse_flag = '--reuse-window',
+    auto_open_notes = true,                     -- :OrgPdfFollow opens the notes file if hidden
+  },
+})
+#+end_src
+
+** File pairing (PDF <-> notes)
+
+Files are matched by *basename* via =require('orgmode.pdf_notes')=, which both
+capture and =org_open_pdf= go through. For a PDF =foo.pdf= the notes file is the
+first match found, in this order:
+
+1. =foo.org= — recursive, anywhere under =notes_directory=
+2. =foo/index.org= — recursive, anywhere under =notes_directory= (so a PDF can own a folder of notes)
+3. a loaded agenda file matching either pattern above
+4. derived default =notes_directory/foo.org= (created lazily on first capture)
+
+The reverse direction is symmetric: a headline's =:PDF:= property may be empty
+(a bare filename, resolved via =pdf_directories=), a =file:= link, or an
+absolute path. =org_open_pdf= strips link wrappers and resolves bare names
+against =pdf_directories=.
+
+** Captured headline shape
+
+Capture stores only the *basename* in =:PDF:= so notes stay portable, and titles
+the headline with the page so notes are distinguishable and follow can land on a
+recognizable headline:
+
+#+begin_src org
+,* p.42 :pdf:
+:PROPERTIES:
+:PDF:    paper.pdf
+:PAGE:   42
+:END:
+
+> selected text quoted verbatim…
+#+end_src
+
+Sioyek's =%{page_number}= is *zero-indexed* ([[https://github.com/ahrm/sioyek-documentation/blob/main/docs/source/scripting.rst][sioyek docs]]) but its UI and the
+=--page= flag are 1-indexed. The bridge normalises by +1 at the Sioyek boundary,
+so =:PAGE:= and the headline show the page you see in Sioyek (=p.1= is the first
+page) and the nvim->Sioyek jump passes the value straight through to =--page=.
+For PDFs that disallow text copying the selection is empty; the quote block is
+then omitted and the page-titled headline is the only reference.
+
+* The two directions
+
+| Direction                      | Trigger                              | nvim side        |
+|--------------------------------+--------------------------------------+------------------|
+| Sioyek -> nvim: add a note     | =_pdf_note= key in Sioyek             | =:OrgPdfCapture= |
+| Sioyek -> nvim: follow page    | page navigation keys (auto, chained) | =:OrgPdfFollow=  |
+| nvim -> Sioyek: jump to page   | =~Leader o P~= / =:OrgOpenPdf=        | =org_open_pdf=   |
+
+** 1. Capture a note from Sioyek
+
+Put this in =~/.config/sioyek/prefs_user.config= (Sioyek 2.0 =new_command=):
+
+#+begin_src conf
+new_command _pdf_note /path/to/orgmode/bin/org-pdf-bridge.sh note "%{file_path}" "%{page_number}" "%{selected_text}"
+#+end_src
+
+and bind it in =~/.config/sioyek/keys_user.config=:
+
+#+begin_src conf
+_pdf_note <C-m>
+#+end_src
+
+Select text in Sioyek, press the key, and a PDF-note capture opens in nvim with
+=:PDF:=, =:PAGE:= and the selection prefilled. Requires =jq= and a running nvim
+listening on the bridge pipe:
+
+#+begin_src bash
+nvim --listen "${TMPDIR:-/tmp}/nvim-pdf-capture.sock"
+#+end_src
+
+(or =vim.fn.serverstart((os.getenv('TMPDIR') or '/tmp') .. '/nvim-pdf-capture.sock')= in =init.lua=).
+
+** 2. Follow the page in nvim (auto on page turn)
+
+Add a second command:
+
+#+begin_src conf
+new_command _pdf_sync /path/to/orgmode/bin/org-pdf-bridge.sh sync "%{file_path}" "%{page_number}"
+#+end_src
+
+Then *chain* it with Sioyek's page-navigation keys so every turn syncs nvim
+(Sioyek runs =cmd1;cmd2= in order, and =%{page_number}= reflects the new page):
+
+#+begin_src conf
+space            screen_down;_pdf_sync
+<S-Space>        screen_up;_pdf_sync
+<C-PageDown>     next_page;_pdf_sync
+<C-PageUp>       previous_page;_pdf_sync
+#+end_src
+
+On each page turn nvim moves the cursor to the note for that page — exact
+=:PAGE:= match first, else the nearest preceding note — and centres it in the
+window. If the notes file has no visible window it is opened once in a vertical
+split (=auto_open_notes=); later turns reuse that window. (Mouse-wheel and other
+un-bound navigation won't sync; bind whichever keys you use.)
+
+** 3. Jump back to the PDF from a note
+
+On any PDF-note headline, press =~Leader o P~= (=org_open_pdf=, rebind via
+=mappings.org.org_open_pdf=) or run =:OrgOpenPdf=. nvim-orgmode reads =:PDF:= /
+=:PAGE:= and hands them to =pdf_notes.open=, which runs e.g.:
+
+#+begin_src bash
+sioyek --page 42 --reuse-window /path/to/paper.pdf
+#+end_src
+
+If Sioyek is already running it jumps to the page in that window; if not, the
+command launches it at the page.
+
+* Modular viewer
+
+Viewer behaviour lives in =lua/orgmode/pdf_notes.lua= as an adapter registry.
+The default =sioyek= adapter (and the =generic= fallback) build the argv from
+=viewer_page_flag= / =viewer_reuse_flag=. The active adapter is chosen by
+=viewer_engine= if set, otherwise by the executable's basename (so
+=/Applications/sioyek.app/.../sioyek= selects =sioyek= automatically).
+
+Register a custom adapter for another viewer from your config:
+
+#+begin_src lua
+local pdf_notes = require('orgmode.pdf_notes')
+pdf_notes.register_viewer('zathura', {
+  build = function(ctx)
+    local cmd = { ctx.executable }
+    if ctx.page ~= '' then table.insert(cmd, '-P'); table.insert(cmd, ctx.page) end
+    table.insert(cmd, ctx.pdf_path)
+    return cmd
+  end,
+})
+-- then: org_pdf_notes = { viewer = 'zathura', viewer_engine = 'zathura', ... }
+#+end_src
+
+The adapter receives =ctx.executable=, =ctx.cfg=, =ctx.pdf_path= (absolute) and
+=ctx.page= (string, =''= when none), and returns the argv list.
+
+* Notes
+
+- Files are matched by basename, so =papers/foo.pdf= pairs with =org/pdf/foo.org=
+  /or/ =org/pdf/foo/index.org= automatically.
+- The bridge script only writes a small JSON state file and sends one Ex
+  command; it is safe to run repeatedly.
+- To focus nvim automatically when Sioyek triggers it, set =NVIM_FOCUS_CMD= to a
+  command that activates your terminal, e.g.
+  =osascript -e 'tell application "iTerm" to activate'=.
+
+* Troubleshooting
+
+If a Sioyek key seems to do nothing, the bridge logs every run to
+=~/.cache/org-pdf-bridge.log= (=ORG_PDF_LOG= to override):
+
+- *No new log lines* — Sioyek never ran the script. Confirm =keys_user.config= /
+  =prefs_user.config= are loaded (restart Sioyek after editing) and the script
+  path in =new_command _pdf_note …= is correct.
+- * =ERROR jq not found= / =ERROR nvim not found=* — Sioyek is a GUI app and
+  inherits a minimal =PATH= (= /usr/bin:/bin:…=) that omits Homebrew. The script
+  prepends =/opt/homebrew/bin= / =/usr/local/bin=; if your =nvim= lives elsewhere
+  set =NVIM_BIN=/abs/path/to/nvim= in Sioyek's environment.
+- * =ERROR no nvim server at …=* — the reading nvim isn't listening. Start it
+  with =nvim --listen "${TMPDIR:-/tmp}/nvim-pdf-capture.sock"= (or
+  =vim.fn.serverstart(...)= in =init.lua=).
+
+The remote call uses =nvim --server … --remote-expr "execute('OrgPdfCapture')"=
+(mode-independent). There is no =--remote-command= flag in nvim — it silently
+errors out — and =--remote-send ":Cmd<CR>"= is avoided because it would type the
+keys into whatever buffer/mode is active (a hazard on page-sync while you type).

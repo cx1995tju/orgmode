@@ -160,4 +160,56 @@ end, {
   end,
 })
 
+-- Open a PDF-note capture. Driven by the Sioyek bridge:
+--   :OrgPdfCapture <pdf_path> [page] [selection...]
+-- With no arguments it reads context from the bridge state file
+-- (org_pdf_notes.state_file), which is how the external script invokes it.
+vim.api.nvim_create_user_command('OrgPdfCapture', function(opts)
+  local args = opts.fargs
+  local o = {}
+  if #args >= 1 then
+    o.pdf_path = args[1]
+  end
+  if #args >= 2 then
+    o.page = args[2]
+  end
+  if #args >= 3 then
+    o.selection = table.concat(vim.list_slice(args, 3), ' ')
+  end
+  require('orgmode').action('capture.open_pdf_note', o)
+end, {
+  nargs = '*',
+  desc = 'Open a PDF-note capture (args: pdf_path [page] [selection...]); no args reads the Sioyek bridge state file',
+})
+
+-- Jump the cursor to the PDF-note headline for the current page. Driven by the
+-- Sioyek page-sync bridge so each page turn follows in nvim.
+--   :OrgPdfFollow <pdf_path> <page>
+-- No args reads the bridge state file (how the external script invokes it).
+vim.api.nvim_create_user_command('OrgPdfFollow', function(opts)
+  local args = opts.fargs
+  local o = {}
+  if #args >= 1 then
+    o.pdf_path = args[1]
+  end
+  if #args >= 2 then
+    o.page = args[2]
+  end
+  require('orgmode').action('capture.follow_pdf_page', o)
+end, {
+  nargs = '*',
+  desc = 'Jump to the PDF-note headline for a page (args: pdf_path page); no args reads the bridge state file',
+})
+
+-- Open the PDF (and page) named in the current headline's :PDF:/:PAGE:
+-- properties in the configured viewer (sioyek by default). Same handler as the
+-- `org_open_pdf` mapping, exposed as a command so it is reachable from the
+-- command line / remote-invokable.
+vim.api.nvim_create_user_command('OrgOpenPdf', function()
+  require('orgmode').action('org_mappings.open_pdf')
+end, {
+  range = true,
+  desc = 'Open the PDF/page in the :PDF:/:PAGE: properties of the current headline',
+})
+
 return build

@@ -2,6 +2,32 @@
 local DefaultConfig = {
   org_agenda_files = '',
   org_default_notes_file = '',
+  ---@diagnostic disable-next-line: assign-type-mismatch
+  org_pdf_notes = {
+    enabled = true,
+    -- Directories where your PDFs live; used to resolve relative :PDF: paths.
+    pdf_directories = {},
+    -- Where per-PDF note files ("<basename>.org") are written. Empty falls back
+    -- to `org_default_notes_file` (all notes in one file, one headline each).
+    notes_directory = '',
+    -- Path to the viewer executable used to open PDFs from a headline.
+    viewer = 'sioyek',
+    -- CLI flag the viewer uses to jump to a page number.
+    viewer_page_flag = '--page',
+    -- CLI flag to reuse the running viewer window (sioyek: --reuse-window).
+    -- Set to '' to disable.
+    viewer_reuse_flag = '--reuse-window',
+    -- Max CHARACTERS (UTF-8, so CJK-safe) of the quote block's first line to
+    -- pass to sioyek --focus-text. Keep it short: a long string rarely matches
+    -- a single PDF line once the PDF re-wraps, and then nothing highlights.
+    focus_text_chars = 8,
+    -- When true, `:OrgPdfFollow` opens the notes file in a vertical split if no
+    -- window is already showing it. Set to false to only notify.
+    auto_open_notes = true,
+    -- State file the Sioyek bridge writes (pdf/page/selection) for `OrgPdfCapture`
+    -- to read when invoked with no arguments. Empty -> $TMPDIR/org-pdf-capture.json.
+    state_file = '',
+  },
   org_todo_keywords = { 'TODO', '|', 'DONE' },
   org_todo_repeat_to_state = nil,
   org_todo_keyword_faces = {},
@@ -19,6 +45,10 @@ local DefaultConfig = {
     t = {
       description = 'Task',
       template = '* TODO %?\n  %u',
+    },
+    p = {
+      description = 'PDF note',
+      template = '* %^{Note} :pdf:\n:PROPERTIES:\n:PDF:    %^{PDF path}\n:PAGE:   %^{Page}\n:END:\n%?',
     },
   },
   org_startup_folded = 'overview',
@@ -164,6 +194,7 @@ local DefaultConfig = {
       org_toggle_checkbox = '<C-Space>',
       org_toggle_heading = '<prefix>*',
       org_open_at_point = '<prefix>o',
+      org_open_pdf = '<prefix>P',
       org_edit_special = [[<prefix>']],
       org_add_note = '<prefix>na',
       org_cycle = '<TAB>',

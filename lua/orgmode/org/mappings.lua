@@ -3,6 +3,7 @@ local Date = require('orgmode.objects.date')
 local EditSpecial = require('orgmode.objects.edit_special')
 local Help = require('orgmode.objects.help')
 local OrgHyperlink = require('orgmode.org.links.hyperlink')
+local pdf_notes = require('orgmode.pdf_notes')
 local PriorityState = require('orgmode.objects.priority_state')
 local TodoState = require('orgmode.objects.todo_state')
 local config = require('orgmode.config')
@@ -943,6 +944,47 @@ function OrgMappings:open_at_point()
   end
 
   return false
+end
+
+---Open the PDF (and page) named in the current headline's :PDF:/:PAGE:
+---properties in the configured viewer (sioyek by default). Resolution and
+---viewer launch live in `orgmode.pdf_notes` so the pairing rules and any custom
+---viewer adapter are shared with the capture side.
+---@return boolean
+function OrgMappings:open_pdf()
+  local cfg = config.org_pdf_notes
+  if not cfg or cfg.enabled == false then
+    return utils.echo_error('PDF notes integration is disabled (org_pdf_notes.enabled = false)')
+  end
+
+  local headline = self.files:get_closest_headline()
+  if not headline then
+    return utils.echo_error('No headline found under cursor')
+  end
+
+  local pdf_ref = headline:get_property('PDF') or headline:get_property('PDF_PATH') or ''
+  -- No :PDF: -> pair by the notes file's basename: search pdf_directories for
+  -- "<stem>.pdf".
+  local pdf
+  if vim.trim(pdf_ref) ~= '' then
+    pdf = pdf_notes.find_pdf(pdf_ref, cfg)
+  else
+    pdf = pdf_notes.find_pdf_for_notes(vim.api.nvim_buf_get_name(0), cfg)
+  end
+  if not pdf then
+    return utils.echo_error(pdf_ref ~= ''
+      and ('PDF not found: %s'):format(pdf_ref)
+      or 'No :PDF: property and no matching PDF in org_pdf_notes.pdf_directories')
+  end
+
+  local page = vim.trim(headline:get_property('PAGE') or '')
+  -- Pass the start of the headline's quote block so sioyek's --focus-text
+  -- highlights the quoted line on the page (UTF-8 safe for CJK). Keep the
+  -- snippet short (cfg.focus_text_chars): a long string won't substring-match
+  -- a re-wrapped PDF line and nothing highlights.
+  local search_text = pdf_notes.quote_snippet(headline, cfg.focus_text_chars)
+  pdf_notes.open(cfg, pdf, page, search_text)
+  return true
 end
 
 function OrgMappings:_jump_to_footnote_reference(footnote_definition)
