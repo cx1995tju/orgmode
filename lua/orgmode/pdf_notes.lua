@@ -230,17 +230,22 @@ function PdfNotes.quote_snippet(headline, limit)
   end
   local in_quote = false
   local first_line = ''
-  for _, line in ipairs(headline:get_lines()) do
+  for _, raw in ipairs(headline:get_lines()) do
+    -- Strip LEADING whitespace first: org indents blocks for alignment, so the
+    -- #+begin_quote marker and the quote body may both be indented. Without
+    -- this, an indented marker isn't detected and the snippet can carry leading
+    -- spaces into the viewer's search (which then won't match a PDF line).
+    local line = raw:gsub('^%s+', '')
     local low = line:lower()
     if low:match('^#%+begin_quote') then
       in_quote = true
     elseif low:match('^#%+end_quote') then
       break
     elseif in_quote then
-      local trimmed = line:gsub('^%s+', ''):gsub('%s+$', '')
+      local trimmed = line:gsub('%s+$', '')
       if trimmed ~= '' and first_line == '' then
         first_line = trimmed
-        break -- focus-text matches a single line; the first one is enough
+        break -- the viewer highlights a single line; the first one is enough
       end
     end
   end
