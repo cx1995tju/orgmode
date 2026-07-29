@@ -61,7 +61,8 @@
 ---@class OrgPdfNotesConfig
 ---@field enabled? boolean Enable the PDF-note integration (capture template + open-in-viewer). Default: true
 ---@field pdf_directories? string[] Directories where your PDFs live; used to resolve relative :PDF: property paths. Default: {}
----@field notes_directory? string Search root for per-PDF note files. A PDF `<stem>.pdf` pairs with the first `<stem>.org` (or `<stem>/index.org`) found under here. Empty falls back to org_default_notes_file. Default: ''
+---@field notes_directory? string Search root for per-PDF note files. A PDF `<stem>.pdf` pairs with `notes_directory/<stem>/<stem>-note.org` (created on first capture alongside a sibling `index.org`); a legacy `<stem>.org` anywhere under here is still matched. Empty falls back to a single `<stem>-note.org`. Default: ''
+---@field author? string Author written into the header of auto-created notes/index files. Default: '' ($USER)
 ---@field viewer? string Path to the viewer executable (e.g. sioyek) used to open PDFs from a headline. Default: 'sioyek'
 ---@field viewer_engine? string Override the viewer adapter by name (e.g. 'sioyek'). Empty auto-detects from the executable's basename; unknown names fall back to the generic flag-driven adapter. Default: ''
 ---@field viewer_page_flag? string CLI flag used to pass the page number (generic adapter). Default: '--page'

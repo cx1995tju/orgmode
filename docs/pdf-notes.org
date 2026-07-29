@@ -28,15 +28,23 @@ Files are matched by *basename* via =require('orgmode.pdf_notes')=, which both
 capture and =org_open_pdf= go through. For a PDF =foo.pdf= the notes file is the
 first match found, in this order:
 
-1. =foo.org= — recursive, anywhere under =notes_directory=
-2. =foo/index.org= — recursive, anywhere under =notes_directory= (so a PDF can own a folder of notes)
-3. a loaded agenda file matching either pattern above
-4. derived default =notes_directory/foo.org= (created lazily on first capture)
+1. =foo/foo-note.org= — recursive, anywhere under =notes_directory=
+2. =foo.org= — recursive, anywhere under =notes_directory= (legacy)
+3. a loaded agenda file matching either name above
+4. derived default =notes_directory/foo/foo-note.org= (created lazily on first capture)
+
+When (4) is created, =ensure_notes_layout= also makes the =foo/= folder and a
+sibling =index.org=. Both files get a header — =#+AUTHOR= (=org_pdf_notes.author=,
+default =$USER=), =#+DATE= (today), =#+TITLE= / =#+CATEGORY= (=foo-note= for the
+notes file, =foo= for the index), =#+FILETAGS=, =#+NOINHERIT= — and a random
+=:ID:=; the index also gets a =* Note= headline whose =[[id:...]]= link points at
+the notes file (resolved by orgmode through its =:ID:=).
 
 The reverse direction is symmetric: a headline's =:PDF:= property may be empty
 (a bare filename, resolved via =pdf_directories=), a =file:= link, or an
 absolute path. =org_open_pdf= strips link wrappers and resolves bare names
-against =pdf_directories=.
+against =pdf_directories=; with no =:PDF:= it derives the PDF stem from the
+notes file's name (stripping the =-note= suffix).
 
 ** Captured headline shape
 

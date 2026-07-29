@@ -101,54 +101,171 @@ local function filename_of(f)
   return type(f) == 'table' and f.filename or f
 end
 
+---UUID v4 (RFC 4122): version/variant bits fixed, the rest random. Not
+---cryptographically hardened — plenty for file IDs. Seeded once from os.time +
+---hrtime so back-to-back calls (note + index) and successive runs all differ.
+local _uuid_seeded = false
+local function uuid_v4()
+  if not _uuid_seeded then
+    _uuid_seeded = true
+    math.randomseed(((os.time() * 1000) + (vim.loop.hrtime() % 1000)) % 0x7fffffff)
+  end
+  return (string.gsub('xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx', '[xy]', function(c)
+    local v = (c == 'x') and math.random(0, 15) or math.random(8, 11)
+    return string.format('%X', v)
+  end))
+end
+
+---Header lines for a per-PDF notes file. Title/category carry the `-note` suffix
+---so the file is distinguishable from its PDF and from the sibling index.org.
+---@param stem string  PDF filename stem
+---@param id string     file :ID: value
+---@param author string
+---@param date string   YYYY-MM-DD
+---@return string[]
+local function note_file_lines(stem, id, author, date)
+  return {
+    ':PROPERTIES:',
+    ':ID: ' .. id,
+    ':END:',
+    '#+AUTHOR: ' .. author,
+    '#+DATE: ' .. date,
+    '#+TITLE: ' .. stem .. '-note',
+    '#+CATEGORY: ' .. stem .. '-note',
+    '#+FILETAGS: ',
+    '#+NOINHERIT:',
+    '',
+  }
+end
+
+---Header lines for a per-PDF index.org, plus a `* Note` headline whose =[[id:]]=
+---link targets the sibling notes file (resolved by orgmode through its :ID:).
+---@param stem string   PDF filename stem
+---@param id string     index file :ID: value
+---@param note_id string notes file :ID: value (link target)
+---@param author string
+---@param date string    YYYY-MM-DD
+---@return string[]
+local function index_file_lines(stem, id, note_id, author, date)
+  return {
+    ':PROPERTIES:',
+    ':ID: ' .. id,
+    ':END:',
+    '#+AUTHOR: ' .. author,
+    '#+DATE: ' .. date,
+    '#+TITLE: ' .. stem,
+    '#+CATEGORY: ' .. stem,
+    '#+FILETAGS: ',
+    '#+NOINHERIT:',
+    '',
+    '* Note',
+    '[[id:' .. note_id .. '][' .. stem .. '-note]]',
+    '',
+  }
+end
+
 ---Resolve the notes org file for a PDF by basename.
 ---Search order:
----   1. `<stem>.org`        — recursive, under `notes_directory`
----   2. `<stem>/index.org`  — recursive, under `notes_directory`
----   3. loaded agenda files (same two patterns)
----   4. derived default `notes_directory/<stem>.org` (created lazily on capture)
+---   1. `<stem>-note.org`  — recursive, under `notes_directory` (current layout)
+---   2. `<stem>.org`        — recursive, under `notes_directory` (legacy)
+---   3. a loaded agenda file matching either name
+---   4. derived default `notes_directory/<stem>/<stem>-note.org` (created lazily)
 ---@param pdf_path string  full path or bare filename; only the stem is used
 ---@param cfg OrgPdfNotesConfig
 ---@param agenda_files? OrgFile[]|string[]  loaded agenda files (optional fallback)
 ---@return string notes_path
 function PdfNotes.find_notes_file(pdf_path, cfg, agenda_files)
   local stem = (pdf_path and pdf_path ~= '') and vim.fn.fnamemodify(pdf_path, ':t:r') or 'pdf-notes'
-  local target_name = stem .. '.org'
+  local note_name = stem .. '-note.org'
+  local legacy_name = stem .. '.org'
 
   local dir = cfg.notes_directory and vim.fn.expand(cfg.notes_directory) or ''
   if dir ~= '' then
-    -- 1. <stem>.org
+    -- 1. <stem>-note.org (current layout: notes_directory/<stem>/<stem>-note.org)
     local found = vim.fs.find(function(name)
-      return name == target_name
+      return name == note_name
     end, { path = dir, type = 'file', limit = 1 })
     if found[1] then
       return vim.fn.resolve(found[1])
     end
-    -- 2. <stem>/index.org (parent dir's basename must equal stem)
-    local found_idx = vim.fs.find(function(name, parent)
-      return name == 'index.org' and vim.fn.fnamemodify(parent, ':t') == stem
+    -- 2. legacy <stem>.org
+    local found_legacy = vim.fs.find(function(name)
+      return name == legacy_name
     end, { path = dir, type = 'file', limit = 1 })
-    if found_idx[1] then
-      return vim.fn.resolve(found_idx[1])
+    if found_legacy[1] then
+      return vim.fn.resolve(found_legacy[1])
     end
   end
 
   -- 3. agenda files
   for _, f in ipairs(agenda_files or {}) do
     local fn = filename_of(f)
-    if vim.fn.fnamemodify(fn, ':t') == target_name then
-      return fn
-    end
-    if vim.fn.fnamemodify(fn, ':t') == 'index.org' and vim.fn.fnamemodify(fn, ':h:t') == stem then
+    local t = vim.fn.fnamemodify(fn, ':t')
+    if t == note_name or t == legacy_name then
       return fn
     end
   end
 
-  -- 4. default path (the capture path creates it on demand)
-  if dir ~= '' then
-    return vim.fn.resolve(vim.fn.fnamemodify(dir .. '/' .. target_name, ':p'))
+  -- 4. derived default path (ensure_notes_layout creates it on demand)
+  return PdfNotes.notes_paths(pdf_path, cfg).note
+end
+
+---Compute the canonical per-PDF layout paths (no IO). With `notes_directory`
+---set the layout is `notes_directory/<stem>/` holding `<stem>-note.org` plus a
+---sibling `index.org`; without it, a single `<stem>-note.org` (no folder/index).
+---@param pdf_path string
+---@param cfg OrgPdfNotesConfig
+---@return { stem: string, dir: string, note: string, index: string|nil }
+function PdfNotes.notes_paths(pdf_path, cfg)
+  local stem = (pdf_path and pdf_path ~= '') and vim.fn.fnamemodify(pdf_path, ':t:r') or 'pdf-notes'
+  local note_name = stem .. '-note.org'
+  local dir = cfg.notes_directory and vim.fn.expand(cfg.notes_directory) or ''
+  if dir == '' then
+    return {
+      stem = stem,
+      dir = '',
+      note = vim.fn.resolve(vim.fn.fnamemodify(note_name, ':p')),
+      index = nil,
+    }
   end
-  return vim.fn.resolve(vim.fn.fnamemodify(target_name, ':p'))
+  local sub = vim.fn.resolve(vim.fn.fnamemodify(dir .. '/' .. stem, ':p'))
+  return {
+    stem = stem,
+    dir = sub,
+    note = vim.fn.resolve(vim.fn.fnamemodify(sub .. '/' .. note_name, ':p')),
+    index = vim.fn.resolve(vim.fn.fnamemodify(sub .. '/index.org', ':p')),
+  }
+end
+
+---Make sure the per-PDF notes file exists, creating the full layout if not:
+---`notes_directory/<stem>/` with `<stem>-note.org` and `index.org` (the index
+---carries a `* Note` link to the notes file by :ID:). Idempotent — an existing
+---notes file (located via `find_notes_file`) is returned untouched. Returns the
+---notes file path.
+---@param pdf_path string
+---@param cfg OrgPdfNotesConfig
+---@param agenda_files? OrgFile[]|string[]
+---@return string notes_path
+function PdfNotes.ensure_notes_layout(pdf_path, cfg, agenda_files)
+  -- Reuse an existing notes file if one is already locatable.
+  local found = PdfNotes.find_notes_file(pdf_path, cfg, agenda_files or {})
+  if vim.fn.filereadable(found) == 1 then
+    return found
+  end
+  local p = PdfNotes.notes_paths(pdf_path, cfg)
+  local author = (cfg.author ~= nil and cfg.author ~= '') and cfg.author
+    or (os.getenv('USER') or '')
+  local date = os.date('%Y-%m-%d')
+  if p.dir ~= '' then
+    vim.fn.mkdir(p.dir, 'p')
+  end
+  local note_id = uuid_v4()
+  vim.fn.writefile(note_file_lines(p.stem, note_id, author, date), p.note)
+  if p.index then
+    local index_id = uuid_v4()
+    vim.fn.writefile(index_file_lines(p.stem, index_id, note_id, author, date), p.index)
+  end
+  return p.note
 end
 
 ---Resolve a PDF reference (possibly bare/relative, possibly an org `[[file:..]]`
@@ -204,6 +321,12 @@ end
 ---@return string|nil path
 function PdfNotes.find_pdf_for_notes(notes_file, cfg)
   local stem = vim.fn.fnamemodify(notes_file, ':t:r')
+  -- The current layout names note files "<stem>-note.org"; strip the suffix so
+  -- we search for the actual PDF ("<stem>.pdf"). Legacy "<stem>.org" already
+  -- matches and is left untouched.
+  if stem:sub(-5) == '-note' then
+    stem = stem:sub(1, -6)
+  end
   for _, d in ipairs(cfg.pdf_directories or {}) do
     local base = vim.fn.expand(d)
     local found = vim.fs.find(function(name)

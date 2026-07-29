@@ -717,8 +717,7 @@ function Capture:open_pdf_note(opts)
   -- pdf_directories. This keeps the notes file portable across machines.
   local pdf_basename = pdf_path ~= '' and vim.fn.fnamemodify(pdf_path, ':t') or ''
 
-  local target = pdf_notes.find_notes_file(pdf_path, cfg, self.files:all())
-  self:_ensure_notes_file(target, pdf_path)
+  local target = pdf_notes.ensure_notes_layout(pdf_path, cfg, self.files:all())
 
   -- Open the notes file in the current window BEFORE the capture window opens,
   -- so once the capture is finalized (and the capture window closes) the notes
@@ -844,19 +843,6 @@ function Capture:_headline_line_for_page(file, page)
     end
   end
   return best_line
-end
-
----Create the notes file with a minimal scaffold if it doesn't exist.
----@private
----@param target string
----@param pdf_path string
-function Capture:_ensure_notes_file(target, pdf_path)
-  if vim.fn.filereadable(target) == 1 then
-    return
-  end
-  vim.fn.mkdir(vim.fn.fnamemodify(target, ':h'), 'p')
-  local title = (pdf_path and pdf_path ~= '') and vim.fn.fnamemodify(pdf_path, ':t:r') or 'PDF Notes'
-  vim.fn.writefile({ '#+TITLE: ' .. title, '' }, target)
 end
 
 ---Make this nvim listen on the PDF-notes capture socket (the one

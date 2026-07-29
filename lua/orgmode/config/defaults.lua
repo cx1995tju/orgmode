@@ -10,6 +10,8 @@ local DefaultConfig = {
     -- Where per-PDF note files ("<basename>.org") are written. Empty falls back
     -- to `org_default_notes_file` (all notes in one file, one headline each).
     notes_directory = '',
+    -- Author written into the header of auto-created notes/index files.
+    author = os.getenv('USER') or '',
     -- Path to the viewer executable used to open PDFs from a headline.
     viewer = 'sioyek',
     -- CLI flag the viewer uses to jump to a page number.

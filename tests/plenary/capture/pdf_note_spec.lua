@@ -3,17 +3,59 @@ local pdf_notes = require('orgmode.pdf_notes')
 
 describe('pdf_notes', function()
   describe('find_notes_file', function()
-    it('pairs by <stem>.org, then <stem>/index.org, else default', function()
+    it('pairs <stem>/<stem>-note.org, then legacy <stem>.org, else default layout', function()
       local dir = vim.fn.fnamemodify(vim.fn.tempname(), ':p:h') .. '/notes_' .. math.random(1e9)
       vim.fn.mkdir(dir .. '/foo', 'p')
-      vim.fn.mkdir(dir .. '/bar', 'p')
-      vim.fn.writefile({ '#+TITLE: foo' }, dir .. '/foo.org')
-      vim.fn.writefile({ '#+TITLE: bar' }, dir .. '/bar/index.org')
+      vim.fn.writefile({ '#+TITLE: foo' }, dir .. '/foo/foo-note.org') -- current layout
+      vim.fn.writefile({ '#+TITLE: bar' }, dir .. '/bar.org')          -- legacy
       local cfg = { notes_directory = dir }
 
-      assert.matches('/foo%.org$', pdf_notes.find_notes_file('/papers/foo.pdf', cfg, {}))
-      assert.matches('/bar/index%.org$', pdf_notes.find_notes_file('/papers/bar.pdf', cfg, {}))
-      assert.matches('/zzz%.org$', pdf_notes.find_notes_file('/papers/zzz.pdf', cfg, {}))
+      assert.matches('/foo/foo%-note%.org$', pdf_notes.find_notes_file('/papers/foo.pdf', cfg, {}))
+      assert.matches('/bar%.org$', pdf_notes.find_notes_file('/papers/bar.pdf', cfg, {}))
+      -- not present -> derived default layout path (created lazily)
+      assert.matches('/baz/baz%-note%.org$', pdf_notes.find_notes_file('/papers/baz.pdf', cfg, {}))
+    end)
+
+    it('does NOT pair a sibling index.org as the notes file', function()
+      local dir = vim.fn.fnamemodify(vim.fn.tempname(), ':p:h') .. '/notes_' .. math.random(1e9)
+      vim.fn.mkdir(dir .. '/qux', 'p')
+      vim.fn.writefile({ '#+TITLE: qux' }, dir .. '/qux/index.org') -- index only, no note file
+      local cfg = { notes_directory = dir }
+      -- falls through to the default layout (index.org is the index, not notes)
+      assert.matches('/qux/qux%-note%.org$', pdf_notes.find_notes_file('/papers/qux.pdf', cfg, {}))
+    end)
+  end)
+
+  describe('ensure_notes_layout', function()
+    it('creates <stem>/ with <stem>-note.org and index.org; index links to note by :ID:', function()
+      local dir = vim.fn.fnamemodify(vim.fn.tempname(), ':p:h') .. '/notes_' .. math.random(1e9)
+      local cfg = { notes_directory = dir, author = 'lemint' }
+      local note = pdf_notes.ensure_notes_layout('/papers/相约星期二.pdf', cfg, {})
+
+      assert.matches('/相约星期二/相约星期二%-note%.org$', note)
+      assert.equals(1, vim.fn.filereadable(dir .. '/相约星期二/相约星期二-note.org'))
+      assert.equals(1, vim.fn.filereadable(dir .. '/相约星期二/index.org'))
+
+      local note_text = table.concat(vim.fn.readfile(dir .. '/相约星期二/相约星期二-note.org'), '\n')
+      assert.is_truthy(note_text:find('#+TITLE: 相约星期二-note\n', 1, true))
+      assert.is_truthy(note_text:find('#+AUTHOR: lemint\n', 1, true))
+      assert.is_truthy(note_text:find('#+NOINHERIT:\n', 1, true))
+      assert.matches(':ID: %x', note_text)
+      local note_id = note_text:match(':ID: (%S+)')
+
+      local index_text = table.concat(vim.fn.readfile(dir .. '/相约星期二/index.org'), '\n')
+      assert.is_truthy(index_text:find('#+TITLE: 相约星期二\n', 1, true)) -- not '-note'
+      assert.is_truthy(index_text:find('* Note\n', 1, true))
+      assert.is_truthy(index_text:find('id:' .. note_id, 1, true))
+    end)
+
+    it('is idempotent (an existing notes file is not rewritten)', function()
+      local dir = vim.fn.fnamemodify(vim.fn.tempname(), ':p:h') .. '/notes_' .. math.random(1e9)
+      local cfg = { notes_directory = dir, author = 'lemint' }
+      pdf_notes.ensure_notes_layout('/papers/p.pdf', cfg, {})
+      local before = vim.fn.readfile(dir .. '/p/p-note.org')
+      pdf_notes.ensure_notes_layout('/papers/p.pdf', cfg, {})
+      assert.are.same(before, vim.fn.readfile(dir .. '/p/p-note.org'))
     end)
   end)
 
