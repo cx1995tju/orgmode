@@ -102,6 +102,8 @@ nvim --listen "${TMPDIR:-/tmp}/nvim-pdf-capture.sock"
 (or =vim.fn.serverstart((os.getenv('TMPDIR') or '/tmp') .. '/nvim-pdf-capture.sock')= in =init.lua=).
 For an already-running nvim started without =--listen=, just run =:OrgPdfListen= —
 it starts listening on the same socket (no-op if another nvim already holds it).
+Run =:OrgPdfListenStop= to stop listening again (no-op if this nvim doesn't own
+the socket), e.g. to hand the bridge off to another instance.
 
 ** 2. Follow the page in nvim (auto on page turn)
 

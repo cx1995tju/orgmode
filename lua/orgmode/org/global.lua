@@ -223,4 +223,13 @@ end, {
   desc = 'Listen for the PDF-notes bridge on the capture socket (no-op if already held)',
 })
 
+-- Reverse of `:OrgPdfListen`: stop listening on the PDF-notes capture socket.
+-- Handy when you want another nvim instance to take over the bridge without
+-- restarting this one. No-op if this nvim never owned the socket.
+vim.api.nvim_create_user_command('OrgPdfListenStop', function()
+  require('orgmode').action('capture.stop_listen_socket')
+end, {
+  desc = 'Stop listening for the PDF-notes bridge on the capture socket (no-op if not held)',
+})
+
 return build

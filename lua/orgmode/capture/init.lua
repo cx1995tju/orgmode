@@ -857,6 +857,18 @@ function Capture:ensure_listen_socket()
   pcall(vim.fn.serverstart, path)
 end
 
+---Stop listening on the PDF-notes capture socket — the inverse of
+---`ensure_listen_socket`. Driven by `:OrgPdfListenStop`. `serverstop` returns 0
+---when this nvim never owned the socket (another nvim did, or it was launched
+---with `--listen` and never called `:OrgPdfListen`); we pcall it so that, as on
+---the start path, the no-op case is silent.
+function Capture:stop_listen_socket()
+  local pipe = os.getenv('NVIM_PIPE') or ''
+  local path = pipe ~= '' and pipe
+    or (os.getenv('TMPDIR') or '/tmp') .. '/nvim-pdf-capture.sock'
+  pcall(vim.fn.serverstop, path)
+end
+
 ---Read (and consume) the bridge state file written by the Sioyek helper script.
 ---@private
 ---@return { pdf_path: string, page: string, selection: string } | nil
