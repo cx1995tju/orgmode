@@ -50,7 +50,7 @@ local DefaultConfig = {
     },
     p = {
       description = 'PDF note',
-      template = '* %^{Note}\n:PROPERTIES:\n:PDF:    %^{PDF path}\n:PAGE:   %^{Page}\n:END:\n%?',
+      template = '* %^{Note}\n  :PROPERTIES:\n  :PDF:    %^{PDF path}\n  :PAGE:   %^{Page}\n  :END:\n%?',
     },
   },
   org_startup_folded = 'overview',
