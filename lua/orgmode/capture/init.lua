@@ -200,6 +200,18 @@ function Capture:_refile_from_capture_buffer(opts)
       end
     end
 
+    -- A template may pin the exact insertion line via `target_line_fn` (the
+    -- PDF-note capture uses this to keep headlines ordered by page). Unlike the
+    -- default range below, this splices in a standalone section with blank-line
+    -- separation rather than refiling into an existing headline.
+    if not destination_headline and opts.template.target_line_fn then
+      local line = opts.template.target_line_fn(file)
+      if line then
+        self:_insert_headline_at_line(file:bufnr(), line, lines)
+        return
+      end
+    end
+
     local range = self:_get_destination_range_without_empty_lines(Range.from_line(target_line))
     vim.api.nvim_buf_set_lines(file:bufnr(), range.start_line, range.end_line, false, lines)
   end)
@@ -383,6 +395,66 @@ function Capture:_get_destination_range_without_empty_lines(range)
   range.start_line = start_line
   range.end_line = end_line
   return range
+end
+
+---Insert `lines` (a headline section) into `bufnr` before 1-indexed `line`,
+---keeping exactly one blank line of separation from whatever surrounds it — the
+---previous section or file header above, the next headline below. Pass
+---`line_count + 1` to append at the end of the file. Used by capture templates
+---that pin an insertion line via `target_line_fn` (e.g. page-ordered PDF notes),
+---where we want a standalone section rather than a refile-into-headline.
+---@private
+---@param bufnr integer
+---@param line number  1-indexed; the new headline is inserted before this line (line_count + 1 to append)
+---@param lines string[]  the headline section to insert
+function Capture:_insert_headline_at_line(bufnr, line, lines)
+  -- Strip leading/trailing blank lines from the incoming block — we emit the
+  -- separators ourselves so we end up with exactly one on each side, regardless
+  -- of what the capture template trailed with (e.g. the PDF-note `%?` hole).
+  local block = {}
+  local first, last = 1, #lines
+  while first <= last and vim.trim(lines[first]) == '' do
+    first = first + 1
+  end
+  while last >= first and vim.trim(lines[last]) == '' do
+    last = last - 1
+  end
+  for i = first, last do
+    block[#block + 1] = lines[i]
+  end
+
+  local count = vim.api.nvim_buf_line_count(bufnr)
+  -- 0-indexed row of the headline we insert before (clamped to `count` for append).
+  local row = math.max(0, math.min(line - 1, count))
+
+  -- Absorb the run of blank lines immediately above `row` so the separator we
+  -- emit replaces them instead of stacking on top.
+  local gap_top = row
+  while gap_top > 0 do
+    local above = vim.api.nvim_buf_get_lines(bufnr, gap_top - 1, gap_top, true)[1] or ''
+    if vim.trim(above) ~= '' then
+      break
+    end
+    gap_top = gap_top - 1
+  end
+
+  local has_prev = gap_top > 0
+  local has_next = row < count
+    and vim.trim(vim.api.nvim_buf_get_lines(bufnr, row, row + 1, true)[1] or '') ~= ''
+
+  local replacement = {}
+  if has_prev then
+    replacement[#replacement + 1] = ''
+  end
+  for _, l in ipairs(block) do
+    replacement[#replacement + 1] = l
+  end
+  if has_next then
+    replacement[#replacement + 1] = ''
+  end
+
+  -- Replace the blank gap [gap_top, row) with the separator-wrapped block.
+  vim.api.nvim_buf_set_lines(bufnr, gap_top, row, false, replacement)
 end
 
 --- Prompt for file (and headline) where to refile to
@@ -755,10 +827,16 @@ function Capture:open_pdf_note(opts)
     table.insert(content, '%?')
   end
 
+  -- Insert the new headline in ascending page order — before the first existing
+  -- note whose page is greater — with a blank line separating it from the
+  -- previous note. See `_pdf_note_insertion_line` / `_insert_headline_at_line`.
   local template = Template:new({
     description = 'PDF note',
     template = content,
     target = target,
+    target_line_fn = function(file)
+      return self:_pdf_note_insertion_line(file, page)
+    end,
   })
   return self:open_template(template)
 end
@@ -843,6 +921,28 @@ function Capture:_headline_line_for_page(file, page)
     end
   end
   return best_line
+end
+
+---Where to insert a new PDF-note headline for `page` so the notes file stays in
+---ascending page order: the start line of the first existing headline whose
+---:PAGE: is strictly greater than `page` — the new note lands before it (and
+---after any same-page notes). If none, or `page` isn't numeric, append at the
+---end. The returned line is fed to `_insert_headline_at_line`.
+---@private
+---@param file OrgFile
+---@param page string
+---@return number  1-indexed insertion line
+function Capture:_pdf_note_insertion_line(file, page)
+  local target = tonumber(page)
+  if target then
+    for _, h in ipairs(file:get_headlines()) do
+      local hp = tonumber(h:get_property('PAGE') or '')
+      if hp and hp > target then
+        return h:get_range().start_line
+      end
+    end
+  end
+  return vim.api.nvim_buf_line_count(file:bufnr()) + 1
 end
 
 ---Make this nvim listen on the PDF-notes capture socket (the one

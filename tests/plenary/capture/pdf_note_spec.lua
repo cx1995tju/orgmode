@@ -120,3 +120,100 @@ describe('Capture PDF follow', function()
     assert.are.same(1, Capture:_headline_line_for_page(file, '12'))
   end)
 end)
+
+describe('Capture PDF note page-ordered insertion', function()
+  it('_pdf_note_insertion_line returns the first greater-page headline, else appends', function()
+    local file = helpers.create_agenda_file({
+      '* p.5',
+      ':PROPERTIES:',
+      ':PAGE: 5',
+      ':END:',
+      '',
+      '* p.20',
+      ':PROPERTIES:',
+      ':PAGE: 20',
+      ':END:',
+      '',
+    })
+    -- file: line 1 = * p.5, line 6 = * p.20, 10 lines total
+    local Capture = require('orgmode.capture')
+    ---@diagnostic disable-next-line: invisible
+    assert.are.same(6, Capture:_pdf_note_insertion_line(file, '12')) -- before p.20
+    ---@diagnostic disable-next-line: invisible
+    assert.are.same(1, Capture:_pdf_note_insertion_line(file, '3')) -- before p.5
+    ---@diagnostic disable-next-line: invisible
+    assert.are.same(6, Capture:_pdf_note_insertion_line(file, '5')) -- same page -> after p.5, before p.20
+    ---@diagnostic disable-next-line: invisible
+    assert.are.same(11, Capture:_pdf_note_insertion_line(file, '25')) -- no greater page -> append (count+1)
+    ---@diagnostic disable-next-line: invisible
+    assert.are.same(11, Capture:_pdf_note_insertion_line(file, '')) -- non-numeric -> append
+  end)
+
+  it('_insert_headline_at_line separates the new headline with one blank line', function()
+    local Capture = require('orgmode.capture')
+    local bufnr = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {
+      '* p.2',
+      ':PROPERTIES:',
+      ':PAGE: 2',
+      ':END:',
+      'body2',
+      '',
+      '* p.10',
+      ':PROPERTIES:',
+      ':PAGE: 10',
+      ':END:',
+      'body10',
+    })
+    ---@diagnostic disable-next-line: invisible
+    Capture:_insert_headline_at_line(bufnr, 7, { -- insert before * p.10 (line 7)
+      '* p.5',
+      ':PROPERTIES:',
+      ':PAGE: 5',
+      ':END:',
+      '',
+    })
+    assert.are.same({
+      '* p.2',
+      ':PROPERTIES:',
+      ':PAGE: 2',
+      ':END:',
+      'body2',
+      '',
+      '* p.5',
+      ':PROPERTIES:',
+      ':PAGE: 5',
+      ':END:',
+      '',
+      '* p.10',
+      ':PROPERTIES:',
+      ':PAGE: 10',
+      ':END:',
+      'body10',
+    }, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
+  end)
+
+  it('_insert_headline_at_line appends after the header with a blank separator', function()
+    local Capture = require('orgmode.capture')
+    local bufnr = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {
+      ':PROPERTIES:',
+      ':ID: x',
+      ':END:',
+      '#+TITLE: t',
+      '#+NOINHERIT:',
+      '',
+    })
+    ---@diagnostic disable-next-line: invisible
+    Capture:_insert_headline_at_line(bufnr, 7, { '* p.1', '', '' }) -- append (count+1 = 7)
+    assert.are.same({
+      ':PROPERTIES:',
+      ':ID: x',
+      ':END:',
+      '#+TITLE: t',
+      '#+NOINHERIT:',
+      '',
+      '* p.1',
+    }, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
+  end)
+end)

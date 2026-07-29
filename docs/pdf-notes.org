@@ -69,6 +69,12 @@ page) and the nvim->Sioyek jump passes the value straight through to =--page=.
 For PDFs that disallow text copying the selection is empty; the quote block is
 then omitted and the page-titled headline is the only reference.
 
+Captured headlines are inserted in *ascending page order*: a new note lands
+before the first existing note whose =:PAGE:= is greater (and after any
+same-page notes), with a blank line separating it from the previous note. A
+note whose page can't be parsed is appended at the end. So the notes file reads
+in reading order regardless of the order you captured the notes in.
+
 * The two directions
 
 | Direction                      | Trigger                              | nvim side        |

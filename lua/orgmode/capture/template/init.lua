@@ -85,6 +85,11 @@ local expansions = {
 ---@field datetree? OrgCaptureTemplateDatetree
 ---@field headline? string|fun():string
 ---@field regexp? string
+---Pin the exact 1-indexed line the captured headline is inserted at: the section
+---is spliced in *before* that line with blank-line separation (pass `line_count +
+---1` to append). Return nil to fall back to the default append. Used by the
+---PDF-note capture to keep headlines ordered by page.
+---@field target_line_fn? fun(file: OrgFile): number|nil
 ---@field properties? OrgCaptureTemplateProperties
 ---@field subtemplates? table<string, OrgCaptureTemplate>
 ---@field whole_file? boolean
@@ -102,6 +107,7 @@ function Template:new(opts)
   vim.validate('template', opts.template, { 'string', 'table' }, true)
   vim.validate('target', opts.target, 'string', true)
   vim.validate('regexp', opts.regexp, 'string', true)
+  vim.validate('target_line_fn', opts.target_line_fn, 'function', true)
   vim.validate('headline', opts.headline, { 'string', 'function' }, true)
   vim.validate('properties', opts.properties, 'table', true)
   vim.validate('subtemplates', opts.subtemplates, 'table', true)
@@ -116,6 +122,7 @@ function Template:new(opts)
   this.properties = TemplateProperties:new(opts.properties)
   this.datetree = opts.datetree
   this.regexp = opts.regexp
+  this.target_line_fn = opts.target_line_fn
   this.whole_file = opts.whole_file
 
   this.subtemplates = {}
