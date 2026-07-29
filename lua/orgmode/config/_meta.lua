@@ -224,7 +224,7 @@
 ---@field org_agenda_start_day? string | nil Offset applied to the `org_agenda_start_on_weekday` in format `+1d`, `+2w`, etc. Default: nil
 ---@field calendar_week_start_day? 0 | 1 From which day to start the week in the Calendar. 0 is Sunday, 1 is Monday. Default: 1
 ---@field calendar? OrgCalendarSettings Calendar settings
----@field org_capture_templates? table<string, OrgCaptureTemplateOpts> Templates for capture. Default: { t = { description = 'Task', template = '* TODO %?\n  %u' }, p = { description = 'PDF note', template = '* %^{Note} :pdf:\n:PROPERTIES:\n:PDF:    %^{PDF path}\n:PAGE:   %^{Page}\n:END:\n%?' } }
+---@field org_capture_templates? table<string, OrgCaptureTemplateOpts> Templates for capture. Default: { t = { description = 'Task', template = '* TODO %?\n  %u' }, p = { description = 'PDF note', template = '* %^{Note}\n:PROPERTIES:\n:PDF:    %^{PDF path}\n:PAGE:   %^{Page}\n:END:\n%?' } }
 ---@field org_startup_folded? 'overview' | 'content' | 'showeverything' |'inherit' How many levels of headings to show when opening a file. Default: 'overview'
 ---@field org_agenda_skip_scheduled_if_done? boolean If true, scheduled entries marked as done will not be shown in the agenda. Default: false
 ---@field org_agenda_skip_deadline_if_done? boolean If true, deadline entries marked as done will not be shown in the agenda. Default: false

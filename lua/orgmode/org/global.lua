@@ -212,4 +212,15 @@ end, {
   desc = 'Open the PDF/page in the :PDF:/:PAGE: properties of the current headline',
 })
 
+-- Make the current nvim listen on the PDF-notes capture socket — the one
+-- `bin/org-pdf-bridge.sh` connects to — if it isn't already. Lets the user
+-- attach the current instance after a normal `nvim` launch instead of starting
+-- with `nvim --listen <socket>`. No-op if this (or another) nvim already owns
+-- the socket.
+vim.api.nvim_create_user_command('OrgPdfListen', function()
+  require('orgmode').action('capture.ensure_listen_socket')
+end, {
+  desc = 'Listen for the PDF-notes bridge on the capture socket (no-op if already held)',
+})
+
 return build

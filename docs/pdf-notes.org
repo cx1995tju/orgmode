@@ -45,7 +45,7 @@ the headline with the page so notes are distinguishable and follow can land on a
 recognizable headline:
 
 #+begin_src org
-,* p.42 :pdf:
+,* p.42
 :PROPERTIES:
 :PDF:    paper.pdf
 :PAGE:   42
@@ -92,6 +92,8 @@ nvim --listen "${TMPDIR:-/tmp}/nvim-pdf-capture.sock"
 #+end_src
 
 (or =vim.fn.serverstart((os.getenv('TMPDIR') or '/tmp') .. '/nvim-pdf-capture.sock')= in =init.lua=).
+For an already-running nvim started without =--listen=, just run =:OrgPdfListen= —
+it starts listening on the same socket (no-op if another nvim already holds it).
 
 ** 2. Follow the page in nvim (auto on page turn)
 
@@ -180,7 +182,8 @@ If a Sioyek key seems to do nothing, the bridge logs every run to
   set =NVIM_BIN=/abs/path/to/nvim= in Sioyek's environment.
 - * =ERROR no nvim server at …=* — the reading nvim isn't listening. Start it
   with =nvim --listen "${TMPDIR:-/tmp}/nvim-pdf-capture.sock"= (or
-  =vim.fn.serverstart(...)= in =init.lua=).
+  =vim.fn.serverstart(...)= in =init.lua=), or just run =:OrgPdfListen= in the
+  running nvim.
 
 The remote call uses =nvim --server … --remote-expr "execute('OrgPdfCapture')"=
 (mode-independent). There is no =--remote-command= flag in nvim — it silently

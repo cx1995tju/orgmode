@@ -730,7 +730,7 @@ function Capture:open_pdf_note(opts)
   -- glance and follow_pdf_page can land on a recognizable headline. The page is
   -- 1-indexed (the bridge normalises sioyek's zero-indexed %{page_number} by
   -- +1), matching the sioyek UI and the --page flag the nvim->sioyek jump uses.
-  local headline = page ~= '' and ('* p.' .. page .. ' :pdf:') or '* %? :pdf:'
+  local headline = page ~= '' and ('* p.' .. page) or '* %?'
   local content = {
     headline,
     ':PROPERTIES:',
@@ -857,6 +857,18 @@ function Capture:_ensure_notes_file(target, pdf_path)
   vim.fn.mkdir(vim.fn.fnamemodify(target, ':h'), 'p')
   local title = (pdf_path and pdf_path ~= '') and vim.fn.fnamemodify(pdf_path, ':t:r') or 'PDF Notes'
   vim.fn.writefile({ '#+TITLE: ' .. title, '' }, target)
+end
+
+---Make this nvim listen on the PDF-notes capture socket (the one
+---`bin/org-pdf-bridge.sh` connects to), so the current instance can be attached
+---after a normal `nvim` launch. Driven by `:OrgPdfListen`. `serverstart` throws
+---when the socket is already taken (this nvim, another nvim, or a stale file);
+---we swallow that — a peer holding the socket is exactly the desired state.
+function Capture:ensure_listen_socket()
+  local pipe = os.getenv('NVIM_PIPE') or ''
+  local path = pipe ~= '' and pipe
+    or (os.getenv('TMPDIR') or '/tmp') .. '/nvim-pdf-capture.sock'
+  pcall(vim.fn.serverstart, path)
 end
 
 ---Read (and consume) the bridge state file written by the Sioyek helper script.

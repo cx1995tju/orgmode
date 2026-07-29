@@ -59,11 +59,11 @@ end)
 describe('Capture PDF follow', function()
   it('_headline_line_for_page lands on exact then nearest preceding page', function()
     local file = helpers.create_agenda_file({
-      '* p.5 :pdf:',
+      '* p.5',
       ':PROPERTIES:',
       ':PAGE: 5',
       ':END:',
-      '* p.20 :pdf:',
+      '* p.20',
       ':PROPERTIES:',
       ':PAGE: 20',
       ':END:',
