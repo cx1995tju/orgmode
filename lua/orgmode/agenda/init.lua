@@ -220,22 +220,6 @@ function Agenda:_build_menu()
   })
 
   menu:add_option({
-    label = 'goal',
-    key = 'g',
-    action = function()
-      return self:open_view('tags_not_done', { match_query = '+goal-todo="DONE"' })
-    end,
-  })
-
-  menu:add_option({
-    label = 'milestone',
-    key = 'm',
-    action = function()
-      return self:open_view('tags_not_done', { match_query = '+milestone-todo="DONE"' })
-    end,
-  })
-
-  menu:add_option({
     label = 'Agenda',
     key = 'a',
     action = function()
