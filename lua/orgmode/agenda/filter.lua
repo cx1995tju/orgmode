@@ -1,6 +1,6 @@
 ---@class OrgAgendaFilter
 ---@field value string
----@field available_values table<string, boolean>
+---@field available_values table<string, string> Original spellings indexed by lowercase name
 ---@field types? ('tags' | 'categories')[]
 ---@field values table[]
 ---@field term string
@@ -165,7 +165,7 @@ function AgendaFilter:parse(filter, skip_check)
   for operator, tag_cat in string.gmatch(filter, '([%+%-]*)([^%-%+]+)') do
     local val = vim.trim(tag_cat)
     if val ~= '' then
-      if self.available_values[val] or skip_check then
+      if skip_check or self.available_values[vim.fn.tolower(val)] then
         table.insert(self.values, { operator = operator, value = val })
       end
     end
@@ -187,15 +187,19 @@ function AgendaFilter:parse_available_filters(agenda_views)
     return
   end
   local values = {}
+  local function add_value(name)
+    local key = vim.fn.tolower(name)
+    values[key] = values[key] or name
+  end
   for _, agenda_view in ipairs(agenda_views) do
     for _, line in ipairs(agenda_view:get_lines()) do
       if line.headline then
         if vim.tbl_contains(self.types, 'categories') then
-          values[line.headline:get_category()] = true
+          add_value(line.headline:get_category())
         end
         if vim.tbl_contains(self.types, 'tags') then
           for _, tag in ipairs(line.headline:get_tags()) do
-            values[tag] = true
+            add_value(tag)
           end
         end
       end
@@ -205,9 +209,29 @@ function AgendaFilter:parse_available_filters(agenda_views)
   self.parsed = true
 end
 
+---@param input? string
 ---@return string[]
-function AgendaFilter:get_completion_list()
-  return vim.tbl_keys(self.available_values)
+function AgendaFilter:get_completion_list(input)
+  input = input or ''
+  local start = 1
+  local used = {}
+  while true do
+    -- Try the longest prefix first so a hyphen inside a category can be completed.
+    local prefix = vim.fn.tolower(input:sub(start))
+    local base = input:sub(1, start - 1)
+    local matches = {}
+    for key, name in pairs(self.available_values) do
+      if vim.startswith(key, prefix) and not used[key] and base .. name ~= input then
+        table.insert(matches, base .. name)
+      end
+    end
+    local operator = input:find('[+%-&|]', start)
+    if #matches > 0 or not operator then
+      return matches
+    end
+    used[vim.fn.tolower(input:sub(start, operator - 1))] = true
+    start = operator + 1
+  end
 end
 
 return AgendaFilter

@@ -633,10 +633,9 @@ function Agenda:goto_item()
 end
 
 function Agenda:filter()
-  local this = self
   self.filters:parse_available_filters(self.views)
   return Input.open('Filter [+cat-tag/regexp/]: ', self.filters.value, function(arg_lead)
-    return utils.prompt_autocomplete(arg_lead, this.filters:get_completion_list(), { '+', '-' })
+    return self.filters:get_completion_list(arg_lead)
   end):next(function(value)
     if not value or value == self.filters.value then
       return false

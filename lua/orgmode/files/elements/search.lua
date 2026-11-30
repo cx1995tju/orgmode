@@ -31,6 +31,7 @@ AndItem.__index = AndItem
 
 ---@class OrgTagMatch
 ---@field value string
+---@field folded_value? string
 local TagMatch = {}
 TagMatch.__index = TagMatch
 
@@ -51,6 +52,7 @@ PropertyDateMatch.__index = PropertyDateMatch
 ---@field name string
 ---@field operator OrgPropertyMatchOperator
 ---@field value string
+---@field folded_value? string
 local PropertyStringMatch = {}
 PropertyStringMatch.__index = PropertyStringMatch
 
@@ -200,7 +202,7 @@ function Search:get_search_tags()
 end
 
 ---@param term string
----@param literal_values? table<string, boolean> Names that can contain expression delimiters
+---@param literal_values? table<string, string> Agenda names indexed by lowercase spelling
 ---@return OrgSearch, string remaining
 function Search:parse_tags_and_properties(term, literal_values)
   local or_items, remaining = parse_delimited_sequence(term, function(input)
@@ -222,7 +224,7 @@ function OrItem:_new()
 end
 
 ---@param input string
----@param literal_values? table<string, boolean>
+---@param literal_values? table<string, string>
 ---@return OrgOrItem?, string
 function OrItem:parse(input, literal_values)
   ---@type OrgAndItem[]?
@@ -270,7 +272,7 @@ function AndItem:_new()
 end
 
 ---@param input string
----@param literal_values? table<string, boolean>
+---@param literal_values? table<string, string>
 ---@return OrgAndItem?, string
 function AndItem:parse(input, literal_values)
   ---@type OrgAndItem
@@ -336,33 +338,34 @@ end
 
 ---@private
 ---@param tag string
+---@param ignore_case? boolean
 ---@return OrgTagMatch
-function TagMatch:_new(tag)
+function TagMatch:_new(tag, ignore_case)
   ---@type OrgTagMatch
-  local tag_match = { value = tag }
+  local tag_match = { value = tag, folded_value = ignore_case and vim.fn.tolower(tag) or nil }
   setmetatable(tag_match, TagMatch)
 
   return tag_match
 end
 
 ---@param input string
----@param literal_values? table<string, boolean>
+---@param literal_values? table<string, string>
 ---@return OrgTagMatch?, string
 function TagMatch:parse(input, literal_values)
   if literal_values then
-    if literal_values[input] and input ~= '' then
-      return self:_new(input), ''
+    if input ~= '' and literal_values[vim.fn.tolower(input)] then
+      return self:_new(input, true), ''
     end
     -- Prefer the longest complete name before a filter operator or title regexp.
     local literal
     for boundary in input:gmatch('()[+%-&|/]') do
       local name = input:sub(1, boundary - 1)
-      if name ~= '' and literal_values[name] then
+      if name ~= '' and literal_values[vim.fn.tolower(name)] then
         literal = name
       end
     end
     if literal then
-      return self:_new(literal), input:sub(#literal + 1)
+      return self:_new(literal, true), input:sub(#literal + 1)
     end
   end
 
@@ -372,22 +375,28 @@ function TagMatch:parse(input, literal_values)
     return nil, input
   end
 
-  return TagMatch:_new(tag), input
+  return self:_new(tag, literal_values ~= nil), input
+end
+
+---@private
+---@param name string
+function TagMatch:_matches_name(name)
+  return name == self.value or (self.folded_value ~= nil and vim.fn.tolower(name) == self.folded_value)
 end
 
 ---@param item OrgSearchable
 ---@return boolean
 function TagMatch:match(item)
-  if item.category == self.value then
+  if item.category and self:_matches_name(item.category) then
     return true
   end
   local item_tags = item.tags
   if type(item_tags) == 'string' then
-    return item_tags == self.value
+    return self:_matches_name(item_tags)
   end
 
   for _, tag in ipairs(item_tags) do
-    if tag == self.value then
+    if self:_matches_name(tag) then
       return true
     end
   end
@@ -460,7 +469,7 @@ function PropertyMatch:parse(input, agenda_filter)
   if string_str then
     ---@type string
     local unquote_string = string_str:match('^"([^"]+)"$')
-    return PropertyStringMatch:new(name, operator, unquote_string), input
+    return PropertyStringMatch:new(name, operator, unquote_string, agenda_filter and name == 'category'), input
   end
 
   return nil, original_input
@@ -550,13 +559,15 @@ end
 ---@param name string
 ---@param operator OrgPropertyMatchOperator
 ---@param value string
+---@param ignore_case? boolean
 ---@return OrgPropertyStringMatch
-function PropertyStringMatch:new(name, operator, value)
+function PropertyStringMatch:new(name, operator, value, ignore_case)
   ---@type OrgPropertyStringMatch
   local string_match = {
     name = name,
     operator = operator,
     value = value,
+    folded_value = ignore_case and vim.fn.tolower(value) or nil,
   }
 
   setmetatable(string_match, PropertyStringMatch)
@@ -568,6 +579,9 @@ end
 ---@return boolean
 function PropertyStringMatch:match(item)
   local item_value = item.props[self.name] or ''
+  if self.folded_value then
+    return OPERATORS[self.operator](vim.fn.tolower(item_value), self.folded_value)
+  end
   return OPERATORS[self.operator](item_value, self.value)
 end
 
