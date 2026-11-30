@@ -1,0 +1,16 @@
+#+FILETAGS: PROJECT WORK
+
+* Headline 1 with DISABLE_TAG_FILTER
+:PROPERTIES:
+:DISABLE_TAG_FILTER:
+:END:
+This headline has all tags disabled from filter
+
+* Headline 2 with specific disabled tag
+:PROPERTIES:
+:DISABLE_TAG_FILTER: PROJECT
+:END:
+This headline has PROJECT tag disabled from filter
+
+* Headline 3 without DISABLE_TAG_FILTER
+This headline inherits PROJECT and WORK tags normally
