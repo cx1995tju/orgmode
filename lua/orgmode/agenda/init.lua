@@ -634,13 +634,17 @@ end
 
 function Agenda:filter()
   self.filters:parse_available_filters(self.views)
-  return Input.open('Filter [+cat-tag/regexp/]: ', self.filters.value, function(arg_lead)
+  return Input.open('Filter [name, ~"name regexp", /title regexp/]: ', self.filters.value, function(arg_lead)
     return self.filters:get_completion_list(arg_lead)
   end):next(function(value)
     if not value or value == self.filters.value then
       return false
     end
-    self.filters:parse(value)
+    local ok, err = pcall(self.filters.parse, self.filters, value)
+    if not ok then
+      utils.echo_error(tostring(err))
+      return false
+    end
     return self:redo('filter', true)
   end)
 end

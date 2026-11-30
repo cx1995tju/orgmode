@@ -139,9 +139,7 @@ end
 function AgendaFilter:parse(filter, skip_check)
   skip_check = true
   filter = filter or ''
-  self.value = filter
-  self.values = {}
-  self._search = nil
+  local value = filter
   -- A slash inside a complete category name or quoted property belongs to that value.
   local s, remaining = Search:parse_tags_and_properties(filter, self.available_values)
   local search_term
@@ -155,6 +153,9 @@ function AgendaFilter:parse(filter, skip_check)
     s, remaining = Search:parse_tags_and_properties(filter, self.available_values)
   end
 
+  self.value = value
+  self.values = {}
+  self._search = nil
   if #s.or_items > 0 then
     self._search = s
     self.term = search_term or ''

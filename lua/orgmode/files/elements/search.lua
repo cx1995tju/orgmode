@@ -30,8 +30,10 @@ AndItem.__index = AndItem
 ---@alias OrgMatchable OrgTagMatch|OrgPropertyMatch
 
 ---@class OrgTagMatch
----@field value string
+---@field value? string
 ---@field folded_value? string
+---@field regex? vim.regex
+---@field scope? 'tag'|'category'
 local TagMatch = {}
 TagMatch.__index = TagMatch
 
@@ -292,10 +294,13 @@ function AndItem:parse(input, literal_values)
     ---@type OrgMatchable?
     local matchable
 
-    -- Try to parse as a PropertyMatch first
-    matchable, input = PropertyMatch:parse(input, literal_values ~= nil)
+    if literal_values then
+      matchable, input = TagMatch:parse_regex(input)
+    end
+    if not matchable then
+      matchable, input = PropertyMatch:parse(input, literal_values ~= nil)
+    end
 
-    -- If it wasn't a property match, then try a tag match
     if not matchable then
       matchable, input = TagMatch:parse(input, literal_values)
       if not matchable then
@@ -349,6 +354,35 @@ function TagMatch:_new(tag, ignore_case)
 end
 
 ---@param input string
+---@return OrgTagMatch?, string
+function TagMatch:parse_regex(input)
+  local scope, start = input:match('^(%a*)~"()')
+  if not scope then
+    return nil, input
+  end
+  scope = scope:lower()
+  if scope ~= '' and scope ~= 'tag' and scope ~= 'category' then
+    return nil, input
+  end
+
+  local pos = start
+  while pos <= #input do
+    local char = input:sub(pos, pos)
+    if char == '"' then
+      local pattern = input:sub(start, pos - 1)
+      if not vim.startswith(pattern, [[\C]]) then
+        pattern = [[\c]] .. pattern
+      end
+      local matcher = setmetatable({ regex = vim.regex(pattern), scope = scope ~= '' and scope or nil }, self)
+      return matcher, input:sub(pos + 1)
+    end
+    -- Keep Vim escapes intact, including an escaped quote inside the regexp.
+    pos = pos + (char == '\\' and 2 or 1)
+  end
+  error('Missing closing quote in agenda name regexp', 0)
+end
+
+---@param input string
 ---@param literal_values? table<string, string>
 ---@return OrgTagMatch?, string
 function TagMatch:parse(input, literal_values)
@@ -381,14 +415,20 @@ end
 ---@private
 ---@param name string
 function TagMatch:_matches_name(name)
+  if self.regex then
+    return self.regex:match_str(name) ~= nil
+  end
   return name == self.value or (self.folded_value ~= nil and vim.fn.tolower(name) == self.folded_value)
 end
 
 ---@param item OrgSearchable
 ---@return boolean
 function TagMatch:match(item)
-  if item.category and self:_matches_name(item.category) then
+  if self.scope ~= 'tag' and item.category and self:_matches_name(item.category) then
     return true
+  end
+  if self.scope == 'category' then
+    return false
   end
   local item_tags = item.tags
   if type(item_tags) == 'string' then

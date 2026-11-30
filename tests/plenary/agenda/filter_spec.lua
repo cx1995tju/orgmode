@@ -72,4 +72,43 @@ describe('Agenda filter', function()
     assert.is_false(filter:matches(release))
     assert.are.same({ 'uRGent+TÉAM/Next-Release' }, filter:get_completion_list('uRGent+téam/next-r'))
   end)
+
+  it('matches Vim regexps against categories and individual tags', function()
+    local file = helpers.create_file({
+      '#+CATEGORY: TÉAM/Release-42',
+      '* Review plan :Ready:',
+      '* Another plan :TeaM42:Todo:',
+      ':PROPERTIES:',
+      ':CATEGORY: Home',
+      ':END:',
+      '* Team in title only :Team:42:',
+      ':PROPERTIES:',
+      ':CATEGORY: Other',
+      ':END:',
+    })
+    local release, tagged, other = unpack(file:get_headlines())
+    local function check(expression, expected, types)
+      local filter = AgendaFilter:new({ types = types }):parse(expression)
+      assert.are.same(expected, { filter:matches(release), filter:matches(tagged), filter:matches(other) }, expression)
+    end
+    check([[~"\v^(téam/release-|team)\d{2}$"]], { true, true, false })
+    check([[category~"^téam/release-\d\+$"+TAG~"^ready$"/plan/]], { true, false, false })
+    check([[-tag~"^team\d\+$"]], { true, false, true })
+    check([[tag~"^ready$"|category="HOME"]], { true, true, false })
+    check([[~"\C^ready$"]], { false, false, false })
+    check([[~"\C^Ready$"]], { true, false, false })
+    check([[~"42$"]], { false, true, true }, { 'tags' })
+    check([[~"42$"]], { true, false, false }, { 'categories' })
+  end)
+
+  it('retains the active filter when a name regexp is invalid', function()
+    local filter = AgendaFilter:new():parse('Work')
+    for _, expression in ipairs({ [[~"\("]], [[-tag~"unfinished]] }) do
+      assert.has_error(function()
+        filter:parse(expression)
+      end)
+      assert.are.equal('Work', filter.value)
+      assert.are.equal('Work', filter._search.term)
+    end
+  end)
 end)

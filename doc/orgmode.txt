@@ -1679,10 +1679,18 @@ title (vim regex, see `:help vim.regex()`) Example:
 Having `todos.org` file with headlines that have tags `mytag` or `myothertag`,
 and some of them have `check` in content, this search: `todos+mytag/check/`
 Returns all headlines that are in `todos.org` file, that have `mytag` tag, and
-have `check` in headline title. Note that regex is case sensitive by default.
+have `check` in headline title. The title regex is case sensitive by default.
 Use vim regex flag `\c` to make it case insensitive. See `:help vim.regex()`
 and `:help /magic`. Pressing `<TAB>` in filter prompt autocompletes categories
 and tags.
+
+Use `~"pattern"` to match a Vim regular expression anywhere in a category name
+or an individual tag. To search just one field, use `category~"^team/"` or
+`tag~"^urgent$"`. Name regexes ignore case by default. Start the pattern with
+`\C` to require a case-sensitive match, as in `tag~"\C^Urgent$"`. Combine
+filters as usual. For example, `category~"^team/"-tag~"^done$"/plan/` shows
+entries in categories starting with `Team/` whose titles match `plan` and
+excludes entries tagged `DONE`.
 
 
 org_agenda_preview                                *orgmode-org_agenda_preview*
