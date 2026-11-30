@@ -64,14 +64,16 @@ function AgendaFilter:_match_search(headline)
     end
   end
 
+  local category = headline:get_category()
   local search_match = self._search:check({
     props = vim.tbl_extend('keep', headline:get_own_properties(), {
-      category = headline:get_category(),
+      category = category,
       priority = headline:get_priority(),
       todo = headline:get_todo() or '',
       level = headline:get_level(),
     }),
-    tags = headline:get_tags(),
+    tags = vim.tbl_contains(self.types, 'tags') and headline:get_tags() or {},
+    category = vim.tbl_contains(self.types, 'categories') and category or nil,
     todo = headline:get_todo() or '',
   })
 
@@ -140,16 +142,20 @@ function AgendaFilter:parse(filter, skip_check)
   self.value = filter
   self.values = {}
   self._search = nil
-  local search_rgx = '/[^/]*/?'
-  local search_term = filter:match(search_rgx)
-  if search_term then
-    search_term = search_term:gsub('^/*', ''):gsub('/*$', '')
+  -- A slash inside a complete category name or quoted property belongs to that value.
+  local s, remaining = Search:parse_tags_and_properties(filter, self.available_values)
+  local search_term
+  while true do
+    local start, finish, term = remaining:find('/([^/]*)/?')
+    if not start then
+      break
+    end
+    search_term = search_term or term
+    filter = filter:sub(1, #filter - #remaining + start - 1) .. remaining:sub(finish + 1)
+    s, remaining = Search:parse_tags_and_properties(filter, self.available_values)
   end
-  filter = filter:gsub(search_rgx, '')
 
-  -- Try to parse as Search expression (supports tags, properties, todo keywords)
-  local s = Search:new(filter)
-  if #s.or_items > 0 or s.todo_search then
+  if #s.or_items > 0 then
     self._search = s
     self.term = search_term or ''
     return self

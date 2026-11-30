@@ -8,10 +8,12 @@ local Date = require('orgmode.objects.date')
 ---@field or_items OrgOrItem[]
 ---@field todo_search? OrgTodoMatch
 local Search = {}
+Search.__index = Search
 
 ---@class OrgSearchable
 ---@field props table<string, string>
 ---@field tags string|string[]
+---@field category? string Agenda category to also match against bare names
 ---@field todo string
 
 ---@class OrgOrItem
@@ -154,18 +156,9 @@ end
 ---@param term string
 ---@return OrgSearch
 function Search:new(term)
-  ---@type OrgSearch
-  local data = {
-    term = term,
-    expressions = {},
-    or_items = {},
-    todo_search = nil,
-  }
-  setmetatable(data, self)
-  self.__index = self
-  data:_parse()
-
-  return data
+  local search, remaining = self:parse_tags_and_properties(term)
+  search.todo_search = TodoMatch:parse(remaining)
+  return search
 end
 
 ---@param item OrgSearchable
@@ -206,19 +199,14 @@ function Search:get_search_tags()
   return tags
 end
 
----@private
-function Search:_parse()
-  local input = self.term
-  -- Parse the sequence of ORs
-  self.or_items, input = parse_delimited_sequence(input, function(i)
-    return OrItem:parse(i)
+---@param term string
+---@param literal_values? table<string, boolean> Names that can contain expression delimiters
+---@return OrgSearch, string remaining
+function Search:parse_tags_and_properties(term, literal_values)
+  local or_items, remaining = parse_delimited_sequence(term, function(input)
+    return OrItem:parse(input, literal_values)
   end, '%|')
-
-  -- If the sequence failed to parse, reset the array
-  self.or_items = self.or_items or {}
-
-  -- Parse the TODO word filters if present
-  self.todo_search, input = TodoMatch:parse(input)
+  return setmetatable({ term = term, expressions = {}, or_items = or_items or {} }, self), remaining
 end
 
 ---@private
@@ -234,14 +222,15 @@ function OrItem:_new()
 end
 
 ---@param input string
+---@param literal_values? table<string, boolean>
 ---@return OrgOrItem?, string
-function OrItem:parse(input)
+function OrItem:parse(input, literal_values)
   ---@type OrgAndItem[]?
   local and_items
   local original_input = input
 
   and_items, input = parse_delimited_sequence(input, function(i)
-    return AndItem:parse(i)
+    return AndItem:parse(i, literal_values)
   end, '%&')
 
   if not and_items then
@@ -281,8 +270,9 @@ function AndItem:_new()
 end
 
 ---@param input string
+---@param literal_values? table<string, boolean>
 ---@return OrgAndItem?, string
-function AndItem:parse(input)
+function AndItem:parse(input, literal_values)
   ---@type OrgAndItem
   local and_item = AndItem:_new()
   ---@type string?
@@ -301,11 +291,11 @@ function AndItem:parse(input)
     local matchable
 
     -- Try to parse as a PropertyMatch first
-    matchable, input = PropertyMatch:parse(input)
+    matchable, input = PropertyMatch:parse(input, literal_values ~= nil)
 
     -- If it wasn't a property match, then try a tag match
     if not matchable then
-      matchable, input = TagMatch:parse(input)
+      matchable, input = TagMatch:parse(input, literal_values)
       if not matchable then
         return nil, original_input
       end
@@ -356,8 +346,26 @@ function TagMatch:_new(tag)
 end
 
 ---@param input string
+---@param literal_values? table<string, boolean>
 ---@return OrgTagMatch?, string
-function TagMatch:parse(input)
+function TagMatch:parse(input, literal_values)
+  if literal_values then
+    if literal_values[input] and input ~= '' then
+      return self:_new(input), ''
+    end
+    -- Prefer the longest complete name before a filter operator or title regexp.
+    local literal
+    for boundary in input:gmatch('()[+%-&|/]') do
+      local name = input:sub(1, boundary - 1)
+      if name ~= '' and literal_values[name] then
+        literal = name
+      end
+    end
+    if literal then
+      return self:_new(literal), input:sub(#literal + 1)
+    end
+  end
+
   local tag
   tag, input = parse_pattern(input, '[\128-\255%w_%%@#]+')
   if not tag then
@@ -370,6 +378,9 @@ end
 ---@param item OrgSearchable
 ---@return boolean
 function TagMatch:match(item)
+  if item.category == self.value then
+    return true
+  end
   local item_tags = item.tags
   if type(item_tags) == 'string' then
     return item_tags == self.value
@@ -385,14 +396,16 @@ function TagMatch:match(item)
 end
 
 ---@param input string
+---@param agenda_filter? boolean
 ---@return OrgPropertyMatch?, string
-function PropertyMatch:parse(input)
+function PropertyMatch:parse(input, agenda_filter)
   ---@type string?, OrgPropertyMatchOperator?
   local name, operator, string_str, number_str, date_str
   local original_input = input
 
   name, input = parse_pattern(input, '([^%-%+=<>&]+)[=<>]+')
-  if not name then
+  -- A comparison after an OR or inside a title regexp starts a different term.
+  if not name or (agenda_filter and name:find('[|/]')) then
     return nil, original_input
   end
   name = name:lower()
