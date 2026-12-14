@@ -286,7 +286,7 @@ OrgAgenda.tags({options?})                                      *OrgAgenda.tags*
 OrgAgenda.open_by_key({key})                             *OrgAgenda.open_by_key*
 
     Parameters: ~
-        {key}  (string)  Key in the agenda prompt (for example: "a", "t", "m", "M")
+        {key}  (string)  Agenda shortcut, such as "n", "t", or "M", or a configured custom command key
 
 
 OrgAgenda.get_headline_at_cursor()            *OrgAgenda.get_headline_at_cursor*

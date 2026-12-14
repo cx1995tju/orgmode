@@ -3,13 +3,14 @@ local config = require('orgmode.config')
 
 describe('Headline', function()
   describe('get_category', function()
-    it('should get category from file name', function()
+    it('should inherit the category derived from the file path', function()
       local file = helpers.create_file({
         '* Headline 1',
         '* Headline 2',
       }, 'category.org')
 
-      assert.are.same('category', file:get_headlines()[1]:get_category())
+      local directory = vim.fn.fnamemodify(file.filename, ':h:t')
+      assert.are.same((directory .. '/category'):sub(1, 32), file:get_headlines()[1]:get_category())
     end)
 
     it('should get category from category directive in file', function()

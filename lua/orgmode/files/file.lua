@@ -897,31 +897,16 @@ function OrgFile:set_property(name, value)
   return self
 end
 
-memoize('get_category')
---- Get the category name for this file
---- If no category is set, the filename without extension is returned
---- @return string
--- function OrgFile:get_category()
---   local category = self:_get_directive('category')
---   if category then
---     return category
---   end
-
---   return vim.fn.fnamemodify(self.filename, ':t:r') or ''
--- end
-function OrgFile:get_category()
-  local category = self:_get_directive('category')
-  if category then
-    return category
-  end
-
-  local parent = vim.fn.fnamemodify(self.filename, ':h:t')
-  local file = vim.fn.fnamemodify(self.filename, ':t:r')
+---@param filename string
+---@return string
+function OrgFile.get_default_category(filename)
+  local parent = vim.fn.fnamemodify(filename, ':h:t')
+  local file = vim.fn.fnamemodify(filename, ':t:r')
   local result
   if parent == 'weekly_record' then
     result = 'weekly'
-  elseif file =='index' then
-    local grandparent = vim.fn.fnamemodify(self.filename, ':h:h:t')
+  elseif file == 'index' then
+    local grandparent = vim.fn.fnamemodify(filename, ':h:h:t')
     result = grandparent .. '/' .. parent
   elseif parent ~= '' then
     result = parent .. '/' .. file
@@ -929,7 +914,13 @@ function OrgFile:get_category()
     result = file
   end
 
-  return result:sub(1,32)
+  return result:sub(1, 32)
+end
+
+memoize('get_category')
+---@return string
+function OrgFile:get_category()
+  return self:_get_directive('category') or OrgFile.get_default_category(self.filename)
 end
 
 memoize('get_title')

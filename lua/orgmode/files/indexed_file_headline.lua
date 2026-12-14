@@ -29,7 +29,7 @@ function IndexedFileHeadline:new(file_data, filename)
     _filename = filename,
     is_file_level = true,
     _virtual_tags = file_data.filetags or {},
-    _virtual_title = file_data.category or vim.fn.fnamemodify(filename, ':t:r'),
+    _virtual_title = file_data.title or vim.fn.fnamemodify(filename, ':t:r'),
     _virtual_category = file_data.category or vim.fn.fnamemodify(filename, ':t:r'),
     _virtual_level = 0,
     _virtual_priority = nil,

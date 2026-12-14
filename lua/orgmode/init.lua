@@ -68,8 +68,8 @@ function Org:init()
   self.files.index = require('orgmode.files.index'):new()
   self.files.tag_index = require('orgmode.files.tag_index'):new()
   vim.schedule(function()
-    self.files.index:build_or_load(self.files:_files(true))
-    self.files.tag_index:build_or_load(self.files.index)
+    local _, index_changed = self.files.index:build_or_load(self.files:_files())
+    self.files.tag_index:build_or_load(self.files.index, index_changed)
   end)
 
   -- Defer to the next event-loop tick. `Promise.map`'s executor pumps the
@@ -110,6 +110,7 @@ end
 function Org:reload(file)
   self:init()
   if self.files.index and file then
+    file = vim.fn.resolve(vim.fn.fnamemodify(file, ':p'))
     self.files.index:rebuild_file(file)
     -- Update tag index for this file
     if self.files.tag_index then
@@ -126,12 +127,12 @@ function Org:rebuild_index()
   end
   local Index = require('orgmode.files.index')
   self.files.index = Index:new()
-  self.files.index:build(self.files:_files(true))
+  self.files.index:build(self.files:_files())
 
   -- Rebuild tag index from the new headline index
   local TagIndex = require('orgmode.files.tag_index')
   self.files.tag_index = TagIndex:new()
-  self.files.tag_index:build_or_load(self.files.index)
+  self.files.tag_index:build_or_load(self.files.index, true)
 
   local utils = require('orgmode.utils')
   local count = 0

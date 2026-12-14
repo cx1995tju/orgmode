@@ -1,6 +1,8 @@
 local utils = require('orgmode.utils')
 local config = require('orgmode.config')
 local IndexedHeadline = require('orgmode.files.indexed_headline')
+local OrgFile = require('orgmode.files.file')
+local INDEX_VERSION = 5
 
 ---@class OrgIndex
 ---@field path string
@@ -29,7 +31,7 @@ function OrgIndex:load()
   f:close()
 
   local ok, data = pcall(vim.json.decode, content)
-  if not ok or not data or data.version ~= 4 then
+  if not ok or not data or data.version ~= INDEX_VERSION then
     return nil
   end
 
@@ -54,6 +56,7 @@ function OrgIndex:save()
   end
 end
 
+---@return table data, boolean changed
 function OrgIndex:build_or_load(file_paths)
   local todo_lookup = self:_build_todo_lookup()
 
@@ -63,17 +66,17 @@ function OrgIndex:build_or_load(file_paths)
     if dirty then
       self:save()
     end
-    return existing
+    return existing, dirty
   end
 
-  return self:build(file_paths, todo_lookup)
+  return self:build(file_paths, todo_lookup), true
 end
 
 ---@param file_paths string[]
 ---@param todo_lookup? table<string, string>
 function OrgIndex:build(file_paths, todo_lookup)
   todo_lookup = todo_lookup or self:_build_todo_lookup()
-  self.data = { version = 4, files = {} }
+  self.data = { version = INDEX_VERSION, files = {} }
 
   for _, filepath in ipairs(file_paths) do
     if not filepath:match('%.org_archive$') then
@@ -249,7 +252,8 @@ end
 ---@param filepath? string
 ---@return table
 function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
-  local file_category = filepath and filepath:match('([^/]+)%.org$') or ''
+  local default_category = filepath and OrgFile.get_default_category(filepath) or ''
+  local file_category
   local file_title = nil -- #+TITLE directive
   local file_tags = {}
   local file_noinherit_tags = {}
@@ -277,16 +281,18 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
       goto continue
     end
 
-    local cat = line:match('^%s*#%+CATEGORY:%s*(.-)%s*$')
-    if cat then
-      file_category = cat
-      goto continue
-    end
-
-    local title_match = line:match('^%s*#%+TITLE:%s*(.-)%s*$')
-    if title_match then
-      file_title = title_match
-      goto continue
+    if not current_headline then
+      local directive, value = line:match('^%s*#%+([%a_]+):%s*(.-)%s*$')
+      if directive then
+        directive = directive:lower()
+        if directive == 'category' then
+          file_category = file_category or value
+          goto continue
+        elseif directive == 'title' then
+          file_title = file_title or value
+          goto continue
+        end
+      end
     end
 
     local ftags = line:match('^%s*#%+FILETAGS:%s*(.-)%s*$')
@@ -425,6 +431,7 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
       end
 
       current_properties = {}
+      local parent = tag_stack[#tag_stack]
       current_headline = {
         line = line_nr,
         level = level,
@@ -434,7 +441,7 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
         priority = priority,
         tags = vim.tbl_keys(all_tags_map),
         own_tags = vim.tbl_keys(own_tags_list),
-        category = file_category,
+        category = parent and parent.headline.category or file_category or default_category,
         properties = {},
         dates = {},
         active_dates = {},
@@ -447,6 +454,7 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
       -- This ensures children can properly filter inherited tags based on parent's NOINHERIT
       table.insert(tag_stack, {
         level = level,
+        headline = current_headline,
         tags = vim.tbl_keys(all_tags_map),  -- Store all tags, not just own_tags
         noinherit_all = noinherit_all,
         noinherit_tags = noinherit_tags
@@ -536,7 +544,7 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
 
   return {
     title = file_title,
-    category = file_category,
+    category = file_category or default_category,
     filetags = file_tags,
     disable_filetags_filter = disable_filetags_filter,
     properties = file_properties,

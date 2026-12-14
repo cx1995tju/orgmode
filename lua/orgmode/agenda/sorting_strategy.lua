@@ -18,6 +18,7 @@ local SortingStrategy = {}
 ---@class SortableEntry
 ---@field date OrgDate Available only in agenda view
 ---@field headline? OrgHeadline
+---@field category? string Category grouping this entry in an outline view
 ---@field index number Index of the entry in the fetched list
 ---@field is_day_match? boolean Is this entry a match for the given day. Available only in agenda view
 
@@ -146,8 +147,10 @@ function SortingStrategy.category_up(a, b)
   if not a.headline or not b.headline then
     return
   end
-  if a.headline.file:get_category() ~= b.headline.file:get_category() then
-    return a.headline.file:get_category() < b.headline.file:get_category()
+  local category_a = a.category or a.headline.file:get_category()
+  local category_b = b.category or b.headline.file:get_category()
+  if category_a ~= category_b then
+    return category_a < category_b
   end
 end
 

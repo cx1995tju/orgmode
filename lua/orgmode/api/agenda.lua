@@ -97,7 +97,7 @@ function OrgAgenda.tags(options)
   orgmode.agenda:tags(opts)
 end
 
----@param key string Key in the agenda prompt (for example: "a", "t", "m", "M")
+---@param key string Agenda shortcut, such as "n", "t", or "M", or a configured custom command key
 function OrgAgenda.open_by_key(key)
   return orgmode.agenda:open_by_key(key)
 end

@@ -64,7 +64,7 @@ There are 2 additional ways to interact with Orgmode:
 List of available actions:
 - =:Org help= - Open this documentation in new tab, set working directory to the docs folder for the tab to allow browsing
 - =:Org helpgrep= - Open search agenda view that allows searching through the documentation
-- =:Org agenda {type?}= - Open agenda view by the shortcut, for example =:Org agenda M= will open =tags_todo= view. When =type= is omitted, it opens up Agenda view.
+- =:Org agenda {type?}= - Open agenda view by the shortcut, for example =:Org agenda M= opens Match. When =type= is omitted, it opens the agenda menu.
 - =:Org capture {type?}= - Open capture template by the shortcut, for example =:Org capture t=. When =type= is omitted, it opens up Capture prompt.
 - =:Org install_treesitter_grammar= - Install the treesitter grammar for Orgmode. If installed, prompt to reinstall. Grammar is installed automatically
   on first run, but this is useful in case when there are issues with the grammar.

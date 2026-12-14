@@ -23,7 +23,7 @@ end
 
 function OrgAgendaTodoFilterType:get_file_headlines(file)
   return vim.tbl_filter(function(headline)
-    return self:_headline_matches_type_filter(headline)
+    return not headline:is_archived() and self:_headline_matches_type_filter(headline)
   end, file:get_headlines())
 end
 

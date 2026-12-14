@@ -71,6 +71,10 @@ function OrgAgendaTagsType:get_file_headlines(file)
 
   -- Add regular headlines from the file
   local regular_headlines = file:apply_search(self._cached_search, self.todo_only)
+  local search_tags = self._cached_search:get_search_tags()
+  regular_headlines = vim.tbl_filter(function(headline)
+    return not headline:should_filter_tags(search_tags)
+  end, regular_headlines)
 
   -- Apply deadline and scheduled filters
   if self.todo_ignore_deadlines then

@@ -10,7 +10,9 @@ local function generate_agenda_object(orgmode, config)
     end,
   })
 
-  local agenda_keys = { 'a', 't', 'm', 'M', 's' }
+  local agenda_keys = vim.tbl_map(function(command)
+    return command.key
+  end, require('orgmode.agenda.commands'))
   if config.org_agenda_custom_commands then
     for key, _ in pairs(config.org_agenda_custom_commands) do
       table.insert(agenda_keys, key)

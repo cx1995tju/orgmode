@@ -1,4 +1,5 @@
 ---@class OrgAgendaViewType
+---@field group_by_parent? boolean
 ---@field render fun(self: OrgAgendaViewType, bufnr:number, current_line?: number): OrgAgendaView
 ---@field get_lines fun(self: OrgAgendaViewType): OrgAgendaLine | OrgAgendaLine[]
 ---@field get_line fun(self: OrgAgendaViewType, line_nr: number): OrgAgendaLine | nil
@@ -8,12 +9,13 @@
 ---@field redraw? fun(self: OrgAgendaViewType): OrgPromise<OrgAgendaViewType>
 ---@field redo? fun(self: OrgAgendaViewType): OrgPromise<OrgAgendaViewType>
 
----@alias OrgAgendaTypes 'agenda' | 'todo' | 'waiting' | 'tags' | 'tags_todo' | 'tags_not_done' | 'search'
+---@alias OrgAgendaTypes 'agenda' | 'todo' | 'todo_filter' | 'waiting' | 'tags' | 'tags_todo' | 'tags_not_done' | 'search'
 local todo_filter = require('orgmode.agenda.types.todo_filter')
 return {
   agenda = require('orgmode.agenda.types.agenda'),
 
   todo = require('orgmode.agenda.types.todo'),
+  todo_filter = todo_filter,
   waiting = todo_filter,
   cancelled = todo_filter,
   done = todo_filter,

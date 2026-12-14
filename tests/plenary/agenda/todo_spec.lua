@@ -1,0 +1,212 @@
+local orgmode = require('orgmode')
+local helpers = require('tests.plenary.helpers')
+
+local function outline()
+  local view = orgmode.agenda.views[1]
+  return vim.api.nvim_buf_get_lines(view.bufnr, view.subheader and 2 or 1, -1, false)
+end
+
+local function with_source(source, callback)
+  orgmode.files:load():wait()
+  if source == 'index' then
+    assert.is_not_nil(orgmode.files.index.data)
+    callback()
+  else
+    helpers.with_var(orgmode.files, 'index', nil, callback)
+  end
+end
+
+describe('Agenda dispatcher', function()
+  for _, source in ipairs({ 'index', 'parsed files' }) do
+    it('opens the calendar and the six outline views using ' .. source, function()
+      local paths = helpers.create_agenda_files({
+        {
+          filename = 'a.org',
+          content = {
+            '#+CATEGORY: Tasks',
+            '* WATCH Project :warning:',
+            'needle in the body',
+            '** TODO Hidden bridge',
+            '*** NEXT Plan :warning:',
+            '**** ACTIVE Ship :warning:',
+            'needle in the body',
+            '** SOMEDAY Later',
+            '* Plain section',
+            '** ACTIVE Independent :WARNING:',
+            '* DONE Finished :warning:',
+            '* NEXT Other',
+            os.date('SCHEDULED: <%Y-%m-%d %a>'),
+          },
+        },
+        {
+          filename = 'b.org',
+          content = { '#+CATEGORY: Remote', '#+FILETAGS: :warning:', '*** NEXT Remote task :warning:' },
+        },
+        {
+          filename = 'c.org',
+          content = {
+            '#+category: tasks', '#+TITLE: Field notes', '#+FILETAGS: :warning:',
+            '** NEXT Review :warning:', '*** ACTIVE Deliver :warning:', 'needle in the body',
+          },
+        },
+      }, {
+        org_agenda_span = 'day',
+        org_todo_keywords = { 'NEXT', 'ACTIVE', 'TODO', 'WATCH', 'SOMEDAY', '|', 'DONE' },
+        org_use_tag_inheritance = false,
+        org_agenda_sorting_strategy = { todo = { 'todo-state-up' }, tags = { 'category-keep' } },
+        org_agenda_custom_commands = { x = { description = 'Custom', types = { { type = 'tags', match = 'warning' } } } },
+        ui = { input = { use_vim_ui = true } },
+      })
+      with_source(source, function()
+        local keys = vim.tbl_map(function(item)
+          return item.key
+        end, orgmode.agenda:_build_menu().items)
+        assert.are.same({ 'a', 'n', 'A', 't', 'W', 'M', 'S' }, keys)
+
+        orgmode.agenda:open_by_key('a'):wait()
+        local calendar = orgmode.agenda.views[1]:get_lines()
+        assert.matches('^Day%-agenda', calendar[1]:compile().content)
+        assert.is_true(calendar[2].metadata.agenda_day:is_today())
+        local dated_titles = {}
+        for _, line in ipairs(calendar) do
+          if line.headline then
+            table.insert(dated_titles, (line.headline:get_title()))
+          end
+        end
+        assert.are.same({ 'Other' }, dated_titles)
+
+        local function check(key, expected)
+          orgmode.agenda:open_by_key(key):wait()
+          assert.are.same(expected, outline(), key)
+        end
+        check('n', {
+          'Tasks:', '  a.org', '    NEXT Plan', '    NEXT Other', '  c.org', '    NEXT Review',
+          'Remote:', '  NEXT Remote task',
+        })
+        check('A', {
+          'Tasks:', '  a.org', '    NEXT Plan', '      ACTIVE Ship', '    ACTIVE Independent', '    NEXT Other',
+          '  c.org', '    NEXT Review', '      ACTIVE Deliver', 'Remote:', '  NEXT Remote task',
+        })
+        check('t', {
+          'Tasks:', '  a.org', '    WATCH Project', '      NEXT Plan', '        ACTIVE Ship', '      SOMEDAY Later',
+          '    ACTIVE Independent', '    NEXT Other', '  c.org', '    NEXT Review', '      ACTIVE Deliver',
+          'Remote:', '  NEXT Remote task',
+        })
+        orgmode.agenda.filters:parse([[/Project\|Ship/]])
+        orgmode.agenda:render()
+        assert.are.same({ 'Tasks:', '  WATCH Project', '    ACTIVE Ship' }, outline())
+        local tag_matches = {
+          'Tasks:', '  a.org', '    WATCH Project', '      NEXT Plan', '        ACTIVE Ship', '    DONE Finished',
+          '  [FILE] c.org — Field notes', '    NEXT Review', '      ACTIVE Deliver',
+          'Remote:', '  [FILE] b', '    NEXT Remote task',
+        }
+        local warnings = vim.deepcopy(tag_matches)
+        table.insert(warnings, 6, '    ACTIVE Independent')
+        check('W', warnings)
+        check('x', tag_matches)
+
+        local query = 'warning'
+        helpers.with_var(vim.ui, 'input', function(_, done)
+          done(query)
+        end, function()
+          check('M', tag_matches)
+          query = 'needle'
+          check('S', { 'Tasks:', '  a.org', '    WATCH Project', '      ACTIVE Ship', '  c.org', '    ACTIVE Deliver' })
+        end)
+        local view = orgmode.agenda.views[1]
+        vim.api.nvim_win_set_cursor(0, { view:get_lines()[#view:get_lines()].line_nr, 0 })
+        orgmode.agenda:switch_to_item()
+        assert.are.equal(vim.uv.fs_realpath(paths['c.org']), vim.uv.fs_realpath(vim.api.nvim_buf_get_name(0)))
+        assert.are.equal(5, vim.fn.line('.'))
+      end)
+    end)
+
+    it('groups inherited and path-derived categories across files using ' .. source, function()
+      helpers.create_agenda_files({
+        {
+          filename = 'projects.org',
+          content = {
+            '#+CATEGORY: Projects', '* NEXT Alpha', '** NEXT Review',
+            ':PROPERTIES:', ':CATEGORY: weekly', ':END:', '*** ACTIVE Prepare',
+            '**** NEXT Report', ':PROPERTIES:', ':CATEGORY: Projects', ':END:',
+          },
+        },
+        { filename = 'weekly_record/b.org', content = { '* NEXT Beta', '** ACTIVE Review' } },
+        { filename = 'weekly_record/c.org', content = { '* ACTIVE Gamma' } },
+      }, {
+        org_todo_keywords = { 'NEXT', 'ACTIVE', '|', 'DONE' },
+        org_agenda_sorting_strategy = { todo = { 'category-down' } },
+      })
+      with_source(source, function()
+        orgmode.agenda:open_by_key('t'):wait()
+        assert.are.same({
+          'weekly:', '  projects.org', '    NEXT Review', '      ACTIVE Prepare',
+          '  weekly_record/', '    b.org', '      NEXT Beta', '        ACTIVE Review', '    c.org', '      ACTIVE Gamma',
+          'Projects:', '  NEXT Alpha', '    NEXT Report',
+        }, outline())
+      end)
+    end)
+
+    it('nests files beneath matching directory indexes using ' .. source, function()
+      local function fixture(path, ...)
+        return { filename = 'dir tree/' .. path, content = { '#+CATEGORY: Work', ... } }
+      end
+      local paths = helpers.create_agenda_files({
+        fixture('index.org', '#+FILETAGS: :warning:', '* NEXT Overview :warning:', '** NEXT Milestone', '* NEXT Decisions'),
+        fixture('a.org', '* NEXT Build'),
+        fixture('dev/index.org', '#+TITLE: index.org', '#+FILETAGS: :warning:', '* NEXT Development :warning:'),
+        fixture('dev/ticket.org', '* NEXT Fix', '** NEXT Verify'),
+        fixture('devops/index.org', '* DONE Hidden'),
+        fixture('devops/ticket.org', '* NEXT Deploy'),
+        { filename = 'dir tree/dev/other.org', content = { '#+CATEGORY: Home', '* NEXT Rest' } },
+      }, {
+        org_todo_keywords = { 'NEXT', '|', 'DONE' },
+        org_use_tag_inheritance = false,
+        org_agenda_sorting_strategy = { todo = { 'category-up' } },
+      })
+      with_source(source, function()
+        orgmode.agenda:open_by_key('W'):wait()
+        assert.are.same({ 'Work:', '  NEXT Overview', '  [FILE] dev/', '    NEXT Development' }, outline())
+        assert.is_true(vim.fn.search('^Work:$', 'w') > 0)
+        orgmode.agenda:switch_to_item()
+        assert.are.equal(vim.uv.fs_realpath(paths['dir tree/index.org']), vim.uv.fs_realpath(vim.api.nvim_buf_get_name(0)))
+        assert.are.equal(1, vim.fn.line('.'))
+
+        orgmode.agenda:open_by_key('n'):wait()
+        assert.are.same({
+          'Home:', '  NEXT Rest',
+          'Work:', '  NEXT Overview', '    NEXT Milestone', '  NEXT Decisions',
+          '  a.org', '    NEXT Build',
+          '  dev/', '    NEXT Development', '    ticket.org', '      NEXT Fix', '        NEXT Verify',
+          '  devops/', '    ticket.org', '      NEXT Deploy',
+        }, outline())
+        local row = vim.fn.search('^  dev/$', 'w')
+        assert.is_true(row > 0)
+        orgmode.agenda:switch_to_item()
+        assert.are.equal(vim.uv.fs_realpath(paths['dir tree/dev/index.org']), vim.uv.fs_realpath(vim.api.nvim_buf_get_name(0)))
+        assert.are.equal(1, vim.fn.line('.'))
+      end)
+    end)
+  end
+
+  it('keeps mixed states in the same tree after editing through a symlinked path', function()
+    local path = vim.fn.tempname() .. '.org'
+    local alias = vim.fn.tempname() .. '.org'
+    vim.fn.writefile({ '#+CATEGORY: Tasks', '* NEXT Root', '** NEXT Child', '*** NEXT Grandchild' }, path)
+    assert(vim.uv.fs_symlink(path, alias))
+    orgmode.setup({ org_agenda_files = { alias }, org_todo_keywords = { 'NEXT', 'ACTIVE', '|', 'DONE' } })
+    orgmode:init()
+    orgmode.files:load():wait()
+    orgmode.agenda:open_by_key('t'):wait()
+
+    local function change_state(row, expected)
+      vim.api.nvim_win_set_cursor(0, { row, 0 })
+      orgmode.agenda:change_todo_state()
+      assert.is_true(vim.wait(2000, function()
+        return vim.deep_equal(expected, vim.api.nvim_buf_get_lines(0, 1, -1, false))
+      end))
+    end
+    change_state(4, { 'Tasks:', '  NEXT Root', '    ACTIVE Child', '      NEXT Grandchild' })
+    change_state(3, { 'Tasks:', '  ACTIVE Root', '    ACTIVE Child', '      NEXT Grandchild' })
+  end)
+end)

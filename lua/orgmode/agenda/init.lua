@@ -211,124 +211,15 @@ function Agenda:_build_menu()
     prompt = 'Press key for an agenda command',
   })
 
-  menu:add_option({
-    label = 'project',
-    key = 'p',
-    action = function()
-      return self:open_view('tags', { match_query = '+project' })
-    end,
-  })
-
-  menu:add_option({
-    label = 'Agenda',
-    key = 'a',
-    action = function()
-      return self:agenda()
-    end,
-  })
-
-  menu:add_option({
-    label = 'NEXT',
-    key = 'n',
-    action = function()
-      return self:open_view('tags', { match_query = '/NEXT' })
-    end,
-  })
-
-  menu:add_option({
-    label = 'TODO',
-    key = 't',
-    action = function()
-      return self:todos()
-    end,
-  })
-
-  menu:add_option({
-    label = 'SOMEDAY',
-    key = 's',
-    action = function()
-      return self:open_view('tags', { match_query = '/SOMEDAY' })
-    end,
-  })
-
-  menu:add_option({
-    label = 'WATCH works',
-    key = 'A',
-    action = function()
-      return self:watchs()
-    end,
-  })
-
-  menu:add_option({
-    label = 'WAITING works',
-    key = 'w',
-    action = function()
-      return self:waitings()
-    end,
-  })
-
-  menu:add_option({
-    label = 'cancelld',
-    key = 'c',
-    action = function()
-      return self:cancelleds()
-    end,
-  })
-
-  menu:add_option({
-    label = 'done',
-    key = 'd',
-    action = function()
-      return self:dones()
-    end,
-  })
-
-
-  menu:add_option({
-    label = 'WARNING',
-    key = 'W',
-    action = function()
-      return self:open_view('tags', { match_query = '+warning' })
-    end,
-  })
-
-  menu:add_option({
-    label = 'Match a TAGS/PROP/TODO query',
-    key = 'M',
-    action = function()
-      return self:tags()
-    end,
-  })
-
---   menu:add_option({
---     label = 'Like m, but only TODO entries',
---     key = 'm',
---     action = function()
---       return self:tags_todo()
---     end,
---   })
-
-  menu:add_option({
-    label = 'Search for keywords',
-    key = 'S',
-    action = function()
-      return self:search()
-    end,
-  })
-
-  local custom_commands = self:_build_custom_commands()
-  if #custom_commands > 0 then
-    for _, command in ipairs(custom_commands) do
-      menu:add_option({
-        label = command.label,
-        key = command.key,
-        action = command.action,
-      })
-    end
+  for _, command in ipairs(require('orgmode.agenda.commands')) do
+    menu:add_option({
+      key = command.key,
+      label = command.label,
+      action = function()
+        return self:open_view(command.view, command.opts)
+      end,
+    })
   end
-
-  menu:add_option({ label = 'Quit', key = 'q' })
-  menu:add_separator({ icon = ' ', length = 1 })
 
   return menu
 end
@@ -362,6 +253,11 @@ end
 function Agenda:open_by_key(key)
   local menu = self:_build_menu()
   local item = menu:get_entry_by_key(key)
+  if not item then
+    item = utils.find(self:_build_custom_commands(), function(command)
+      return command.key == key
+    end)
+  end
   if not item then
     return utils.echo_error('No agenda view with key ' .. key)
   end
@@ -437,16 +333,17 @@ function Agenda:goto_date()
 end
 
 function Agenda:switch_to_item()
-  local item = self:_get_headline()
-  if not item then
-    return
+  local filename, line = self:_get_jump_target()
+  if filename then
+    utils.goto_file_line(filename, line)
   end
-  utils.goto_headline(item)
 end
 
 function Agenda:change_todo_state()
+  local _, _, view = self:_get_headline()
   return self:_remote_edit({
     action = 'org_mappings.todo_next_state',
+    redo = view and view.group_by_parent,
     update_in_place = true,
   })
 end
@@ -474,7 +371,7 @@ end
 
 function Agenda:preview_item()
   local headline = self:get_headline_at_cursor()
-  if not headline then
+  if not headline or rawget(headline, 'is_file_level') then
     return
   end
 
@@ -591,15 +488,25 @@ function Agenda:_get_headline()
   local line = vim.fn.line('.')
   for _, view in ipairs(self.views) do
     local agenda_line = view:get_line(line)
-    if agenda_line and agenda_line.headline then
+    if agenda_line then
       return agenda_line.headline, agenda_line, view
     end
   end
 end
 
+function Agenda:_get_jump_target()
+  local headline, line = self:_get_headline()
+  if headline then
+    return headline.file.filename, headline:get_range().start_line
+  end
+  if line and line.metadata.filename then
+    return line.metadata.filename, 1
+  end
+end
+
 function Agenda:goto_item()
-  local item = self:_get_headline()
-  if not item then
+  local filename, line = self:_get_jump_target()
+  if not filename then
     return
   end
   local target_window = nil
@@ -629,7 +536,7 @@ function Agenda:goto_item()
     vim.cmd([[aboveleft split]])
   end
 
-  utils.goto_headline(item)
+  utils.goto_file_line(filename, line)
 end
 
 function Agenda:filter()
@@ -665,7 +572,7 @@ function Agenda:_remote_edit(opts)
       return headline, agenda_line, view
     end
   local headline, agenda_line, view = getter()
-  if not headline then
+  if not headline or rawget(headline, 'is_file_level') then
     return
   end
   local old_range = headline:get_range()

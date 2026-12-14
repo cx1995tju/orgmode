@@ -7,7 +7,7 @@ local Input = require('orgmode.ui.input')
 
 ---@class OrgAgendaSearchType:OrgAgendaTodosType
 ---@field headline_query? string
-local OrgAgendaSearchType = {}
+local OrgAgendaSearchType = { requires_file_contents = true }
 OrgAgendaSearchType.__index = OrgAgendaSearchType
 
 ---@param opts OrgAgendaSearchTypeOpts
@@ -17,7 +17,7 @@ function OrgAgendaSearchType:new(opts)
   setmetatable(self, { __index = OrgAgendaTodosType })
   local obj = OrgAgendaTodosType:new(opts)
   setmetatable(obj, self)
-  obj.headline_query = self.headline_query
+  obj.headline_query = opts.headline_query
   return obj
 end
 
@@ -25,6 +25,11 @@ function OrgAgendaSearchType:prepare()
   if not self.headline_query or self.headline_query == '' then
     return self:get_search_term()
   end
+  return self
+end
+
+function OrgAgendaSearchType:_get_header()
+  return self.header or ('Search: ' .. (self.headline_query or ''))
 end
 
 function OrgAgendaSearchType:get_file_headlines(file)

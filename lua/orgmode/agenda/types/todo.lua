@@ -4,6 +4,7 @@ local Files = require('orgmode.files')
 local AgendaLine = require('orgmode.agenda.view.line')
 local AgendaFilter = require('orgmode.agenda.filter')
 local AgendaLineToken = require('orgmode.agenda.view.token')
+local build_file_tree = require('orgmode.agenda.file_tree')
 local utils = require('orgmode.utils')
 local agenda_highlights = require('orgmode.colors.highlights')
 local hl_map = agenda_highlights.get_agenda_hl_map()
@@ -26,6 +27,7 @@ local Promise = require('orgmode.utils.promise')
 ---@field id? string
 
 ---@class OrgAgendaTodosType:OrgAgendaViewType
+---@field requires_file_contents? boolean
 ---@field files OrgFiles
 ---@field highlighter OrgHighlighter
 ---@field agenda_filter OrgAgendaFilter
@@ -41,7 +43,7 @@ local Promise = require('orgmode.utils.promise')
 ---@field remove_tags? boolean
 ---@field valid_filters OrgAgendaFilter[]
 ---@field id? string
-local OrgAgendaTodosType = {}
+local OrgAgendaTodosType = { group_by_parent = true }
 OrgAgendaTodosType.__index = OrgAgendaTodosType
 
 ---@param opts OrgAgendaTodosTypeOpts
@@ -58,7 +60,9 @@ function OrgAgendaTodosType:new(opts)
     subheader = opts.subheader,
     agenda_files = opts.agenda_files,
     todo_only = opts.todo_only == nil and true or opts.todo_only,
-    sorting_strategy = opts.sorting_strategy or vim.tbl_get(config.org_agenda_sorting_strategy, 'todo') or {},
+    sorting_strategy = vim.tbl_filter(function(strategy)
+      return strategy ~= 'todo-state-up' and strategy ~= 'todo-state-down'
+    end, opts.sorting_strategy or vim.tbl_get(config.org_agenda_sorting_strategy, 'todo') or {}),
     id = opts.id,
     remove_tags = type(opts.remove_tags) == 'boolean' and opts.remove_tags or config.org_agenda_remove_tags,
   }, OrgAgendaTodosType)
@@ -105,12 +109,12 @@ end
 ---@param bufnr? number
 function OrgAgendaTodosType:render(bufnr)
   self.bufnr = bufnr or 0
-  local headlines, category_length = self:_get_headlines()
+  local groups, children = self:_get_headlines()
   local agendaView = AgendaView:new({ bufnr = self.bufnr, highlighter = self.highlighter })
 
   -- If custom view and no headlines, return empty view
   -- Works only for custom agenda views (has id)
-  if self.id and config.org_agenda_hide_empty_blocks and #headlines == 0 then
+  if self.id and config.org_agenda_hide_empty_blocks and #groups == 0 then
     self.view = agendaView:render()
     return self.view
   end
@@ -126,8 +130,49 @@ function OrgAgendaTodosType:render(bufnr)
     }))
   end
 
-  for _, headline in ipairs(headlines) do
-    agendaView:add_line(self:_build_line(headline, { category_length = category_length }))
+  local function add_lines(siblings, depth, file_label)
+    for _, headline in ipairs(siblings) do
+      agendaView:add_line(self:_build_line(headline, { depth = depth, file_label = file_label }))
+      if children[headline] then
+        add_lines(children[headline], depth + 1)
+      end
+    end
+  end
+
+  local function add_path(label, depth, roots, filename)
+    if roots and rawget(roots[1], 'is_file_level') then
+      -- A FILETAGS match already provides a navigable row for this file.
+      add_lines(roots, depth, label)
+      return
+    end
+    agendaView:add_line(AgendaLine:single_token({
+      content = string.rep('  ', depth) .. label,
+      hl_group = '@org.agenda.category',
+    }, { metadata = { filename = filename } }))
+    if roots then
+      add_lines(roots, depth + 1)
+    end
+  end
+  local function add_directory(dir, label, depth)
+    local index = dir.index_file
+    add_path(label, depth, index and index.roots, index and index.filename)
+    for _, child in ipairs(dir.children) do
+      if child.roots then
+        add_path(child.name, depth + 1, child.roots, child.filename)
+      else
+        add_directory(child, child.name:gsub('/$', '') .. '/', depth + 1)
+      end
+    end
+  end
+  for _, group in ipairs(groups) do
+    local tree = build_file_tree(group.roots)
+    local label = group.name .. ':'
+    if tree then
+      add_directory(tree, label, 0)
+    else
+      add_path(label, 0)
+      add_lines(group.roots, 1)
+    end
   end
 
   self.view = agendaView:render()
@@ -145,20 +190,14 @@ function OrgAgendaTodosType:_build_line(headline, metadata)
     metadata = metadata,
   })
 
-  -- Check if this is a file-level headline (virtual)
   local is_file_level = rawget(headline, 'is_file_level') == true
-
-  if is_file_level then
-    -- Special formatting for file-level entries
-    line:add_token(AgendaLineToken:new({
-      content = '  ' .. utils.pad_right(('[FILE] %s:'):format(headline:get_category()), metadata.category_length),
-      hl_group = '@org.agenda.category',
-    }))
-  else
-    -- Normal headline formatting
-    line:add_token(AgendaLineToken:new({
-      content = '  ' .. utils.pad_right(('%s:'):format(headline:get_category()), metadata.category_length),
-    }))
+  local is_category = metadata.depth == 0
+  if not is_category then
+    -- The token separator supplies the second space of the initial indent.
+    line:add_token(AgendaLineToken:new({ content = string.rep(' ', 2 * metadata.depth - 1) }))
+    if is_file_level then
+      line:add_token(AgendaLineToken:new({ content = '[FILE]', hl_group = '@org.agenda.category' }))
+    end
   end
 
   local todo, _, todo_type = headline:get_todo()
@@ -176,9 +215,18 @@ function OrgAgendaTodosType:_build_line(headline, metadata)
     }))
   end
 
+  local title = headline:get_title()
+  if is_category then
+    title = metadata.file_label
+  elseif is_file_level and metadata.file_label then
+    local filename = vim.fs.basename(headline.file.filename)
+    local stem = filename:gsub('%.org$', '')
+    title = (title == stem or title == filename) and metadata.file_label or (metadata.file_label .. ' — ' .. title)
+  end
   line:add_token(AgendaLineToken:new({
-    content = headline:get_title(),
-    add_markup_to_headline = (rawget(headline, '_data') == nil and rawget(headline, 'is_file_level') ~= true) and headline or nil,
+    content = title,
+    hl_group = is_category and '@org.agenda.category' or nil,
+    add_markup_to_headline = (rawget(headline, '_data') == nil and not is_file_level) and headline or nil,
   }))
 
   if not self.remove_tags and #headline:get_tags() > 0 then
@@ -222,83 +270,101 @@ function OrgAgendaTodosType:get_file_headlines(file)
   return file:get_headlines()
 end
 
----@return OrgHeadline[], number
+---@return {name: string, roots: OrgHeadline[]}[] groups, table<OrgHeadline, OrgHeadline[]> children
 function OrgAgendaTodosType:_get_headlines()
   local items = {}
-  local category_length = 0
+  local children = {}
+  local outline = {}
 
-  -- For TagsType, ensure cached search is initialized before checking file-level headlines
-  if self.match_query and not self._cached_search then
-    local Search = require('orgmode.files.elements.search')
-    self._cached_search = Search:new(self.match_query)
+  local function add(headline, parent)
+    local category = vim.fn.tolower(headline:get_category())
+    outline[headline] = { category = category, parent = parent }
+    while parent and outline[parent].category ~= category do
+      parent = outline[parent].parent
+    end
+    local siblings = items
+    if parent then
+      siblings = children[parent] or {}
+      children[parent] = siblings
+    end
+    headline.index = #siblings + 1
+    table.insert(siblings, headline)
   end
 
-  -- Add file-level headlines first (only for TagsType with search query, not for TodoType)
-  -- File-level headlines represent FILETAGS and should only appear in tags search views
-  if self._headline_matches then
-    if self.files.index and self.files.index.data then
-      -- Fast path: use indexed file data
+  local index = self.files.index
+  local headlines = not self.requires_file_contents and index and index:get_all_headlines()
+  if headlines and #headlines > 0 then
+    local file_roots = {}
+    if self._headline_matches then
       local IndexedFileHeadline = require('orgmode.files.indexed_file_headline')
-      local file_list = vim.tbl_keys(self.files.index.data.files)
-      table.sort(file_list)
-      for _, filepath in ipairs(file_list) do
-        local file_data = self.files.index.data.files[filepath]
-        local file_headline = IndexedFileHeadline:new(file_data, filepath)
-        -- Check both match_query (via _headline_matches) and AgendaFilter (via _matches_filters)
-        if self._headline_matches(self, file_headline) and self:_matches_filters(file_headline) then
-          category_length = math.max(category_length, vim.api.nvim_strwidth(file_headline:get_category()) + 7) -- +7 for "[FILE] "
-          ---@diagnostic disable-next-line: inject-field
-          file_headline.index = #items + 1
-          table.insert(items, file_headline)
+      if not self._cached_search or self._cached_search.term ~= self.match_query then
+        self._cached_search = require('orgmode.files.elements.search'):new(self.match_query)
+      end
+      for filename, data in utils.sorted_pairs(index.data.files) do
+        local entry = IndexedFileHeadline:new(data, filename)
+        if self:_headline_matches(entry) and self:_matches_filters(entry) then
+          file_roots[filename] = entry
+          add(entry)
         end
       end
-    else
-      -- Slow path: load actual files
-      local FileHeadline = require('orgmode.files.file_headline')
-      for _, orgfile in ipairs(self.files:all()) do
-        local file_headline = FileHeadline:new(orgfile)
-        -- Check both match_query (via _headline_matches) and AgendaFilter (via _matches_filters)
-        if self._headline_matches(self, file_headline) and self:_matches_filters(file_headline) then
-          category_length = math.max(category_length, vim.api.nvim_strwidth(file_headline:get_category()) + 7) -- +7 for "[FILE] "
-          ---@diagnostic disable-next-line: inject-field
-          file_headline.index = #items + 1
-          table.insert(items, file_headline)
+    end
+
+    local ancestors = {}
+    local filename
+    for _, headline in ipairs(headlines) do
+      if headline._filename ~= filename then
+        ancestors = {}
+        filename = headline._filename
+      end
+      -- Even a hidden sibling ends the preceding visible subtree.
+      local level = headline:get_level()
+      while #ancestors > 0 and ancestors[#ancestors]:get_level() >= level do
+        table.remove(ancestors)
+      end
+      if self:_index_headline_matches(headline) then
+        add(headline, ancestors[#ancestors] or file_roots[filename])
+        table.insert(ancestors, headline)
+      end
+    end
+  else
+    for _, file in ipairs(self.files:all()) do
+      local ancestors = {}
+      local file_root
+      for _, headline in ipairs(self:get_file_headlines(file)) do
+        if self:_matches_filters(headline) then
+          if rawget(headline, 'is_file_level') then
+            file_root = headline
+            add(headline)
+          else
+            -- Parsed query results are already filtered. Their section ranges
+            -- identify the nearest visible ancestor even across skipped headings.
+            local range = headline:get_range()
+            while #ancestors > 0 and ancestors[#ancestors]:get_range().end_line < range.start_line do
+              table.remove(ancestors)
+            end
+            add(headline, ancestors[#ancestors] or file_root)
+            table.insert(ancestors, headline)
+          end
         end
       end
     end
   end
 
-  if self.files.index then
-    local all_headlines = self.files.index:get_all_headlines()
-    if all_headlines and #all_headlines > 0 then
-      for _, headline in ipairs(all_headlines) do
-        if self:_index_headline_matches(headline) then
-          category_length = math.max(category_length, vim.api.nvim_strwidth(headline:get_category()))
-          ---@diagnostic disable-next-line: inject-field
-          headline.index = #items + 1
-          table.insert(items, headline)
-        end
-      end
-      self:_sort(items)
-      return items, category_length + 1
+  local groups, by_category = {}, {}
+  for _, root in ipairs(self:_sort(items, outline)) do
+    local category = outline[root].category
+    local group = by_category[category]
+    if not group then
+      group = { name = root:get_category(), roots = {} }
+      by_category[category] = group
+      table.insert(groups, group)
     end
+    table.insert(group.roots, root)
   end
-
-  -- Add regular headlines (non-indexed path)
-  for _, orgfile in ipairs(self.files:all()) do
-    local headlines = self:get_file_headlines(orgfile)
-    for i, headline in ipairs(headlines) do
-      if self:_matches_filters(headline) then
-        category_length = math.max(category_length, vim.api.nvim_strwidth(headline:get_category()))
-        ---@diagnostic disable-next-line: inject-field
-        headline.index = #items + 1
-        table.insert(items, headline)
-      end
-    end
+  for _, siblings in pairs(children) do
+    self:_sort(siblings, outline)
   end
-
-  self:_sort(items)
-  return items, category_length + 1
+  return groups, children
 end
 
 ---@param headline OrgHeadline|OrgIndexedHeadline
@@ -337,12 +403,14 @@ end
 
 ---@private
 ---@param todos OrgHeadline[]
+---@param outline table<OrgHeadline, { category: string, parent: OrgHeadline? }>
 ---@return OrgHeadline[]
-function OrgAgendaTodosType:_sort(todos)
+function OrgAgendaTodosType:_sort(todos, outline)
   ---@param headline OrgHeadline
   local make_entry = function(headline)
     return {
       headline = headline,
+      category = outline[headline].category,
       index = headline.index,
       is_day_match = false,
     }

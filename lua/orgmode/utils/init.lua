@@ -578,16 +578,22 @@ function utils.sorted_pairs(t)
   end
 end
 
----@param headline OrgHeadline
-function utils.goto_headline(headline)
+---@param filename string
+---@param line integer
+function utils.goto_file_line(filename, line)
   local current_file_path = utils.current_file_path()
-  if headline.file.filename ~= current_file_path then
-    vim.cmd(string.format('edit %s', headline.file.filename))
+  if filename ~= current_file_path then
+    vim.cmd.edit(vim.fn.fnameescape(filename))
   else
     vim.cmd([[normal! m']]) -- add link source to jumplist
   end
-  vim.fn.cursor({ headline:get_range().start_line, 1 })
+  vim.fn.cursor({ line, 1 })
   vim.cmd([[normal! zv]])
+end
+
+---@param headline OrgHeadline
+function utils.goto_headline(headline)
+  utils.goto_file_line(headline.file.filename, headline:get_range().start_line)
 end
 
 ---@return string
