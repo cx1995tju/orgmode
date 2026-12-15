@@ -283,6 +283,56 @@ describe('with "noindent",', function()
     config:extend({ org_startup_indented = false })
   end)
 
+  it('reindents sections and lists around a transposed LaTeX matrix', function()
+    helpers.create_file({
+      '* Heading',
+      'Body',
+      [[\begin{equation}]],
+      [[\begin{bmatrix}]],
+      [[a \\]],
+      'b',
+      [[\end{bmatrix}^T]],
+      [[\end{equation}]],
+      '** Next',
+      'More',
+      '- Item',
+      '  continued',
+    })
+    local expected = {
+      '* Heading',
+      '  Body',
+      [[  \begin{equation}]],
+      [[  \begin{bmatrix}]],
+      [[  a \\]],
+      '  b',
+      [[  \end{bmatrix}^T]],
+      [[  \end{equation}]],
+      '** Next',
+      '   More',
+      '   - Item',
+      '     continued',
+    }
+    helpers.with_var(config, 'org_adapt_indentation', true, function()
+      vim.cmd('silent normal! gg=G')
+      expect_whole_buffer(expected)
+      vim.cmd('silent normal! gg=G')
+      expect_whole_buffer(expected)
+    end)
+  end)
+
+  it('still falls back when a drawer outside the formula is incomplete', function()
+    helpers.create_file({
+      '* Heading',
+      [[\begin{bmatrix}]],
+      'a',
+      [[\end{bmatrix}^T]],
+      '** Next',
+      ':PROPERTIES:',
+      ':KEY: value',
+    })
+    assert.are.equal(-1, require('orgmode.org.indent').indentexpr(2))
+  end)
+
   it('"0gg=G" reindents the whole file', function()
     -- test_full_reindent()
   end)

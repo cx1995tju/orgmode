@@ -91,15 +91,37 @@ local function get_indent_for_match(matches, linenr, mode, bufnr)
   return indent + get_indent_pad(linenr, bufnr)
 end
 
+-- Tree-sitter can flag valid LaTeX such as \end{bmatrix}^T. Errors confined
+-- to math nodes still leave the surrounding Org structure usable for indenting.
+---@param node TSNode
+local function has_structural_error(node)
+  if not node:has_error() then
+    return false
+  end
+  local kind = node:type()
+  if kind == 'ERROR' or node:missing() then
+    return true
+  end
+  if kind == 'latex_env' or kind == 'inline_math_block' or kind == 'display_math_block' then
+    return false
+  end
+  for child in node:iter_children() do
+    if has_structural_error(child) then
+      return true
+    end
+  end
+  return false
+end
+
 local get_matches = ts_utils.memoize_by_buf_tick(function(bufnr)
   local tree = vim.treesitter.get_parser(bufnr, 'org', {}):parse()
-  if not tree or not #tree then
+  if not tree or not tree[1] then
     return false
   end
   local matches = {}
   local mode = vim.fn.mode()
   local root = tree[1]:root()
-  if root:has_error() then
+  if has_structural_error(root) then
     return false
   end
   for id, node in query:iter_captures(root, bufnr, 0, -1) do
