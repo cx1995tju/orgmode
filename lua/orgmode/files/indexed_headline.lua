@@ -1,4 +1,5 @@
 local Date = require('orgmode.objects.date')
+local Headline = require('orgmode.files.headline')
 local Range = require('orgmode.files.elements.range')
 local utils = require('orgmode.utils')
 local config = require('orgmode.config')
@@ -81,6 +82,9 @@ end
 function IndexedHeadline:get_priority()
   return self._data.priority, nil
 end
+
+-- Sorting only needs the indexed priority, not a load of the source file.
+IndexedHeadline.get_priority_sort_value = Headline.get_priority_sort_value
 
 function IndexedHeadline:get_level()
   return self._data.level

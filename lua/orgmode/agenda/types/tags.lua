@@ -5,7 +5,6 @@ local utils = require('orgmode.utils')
 local Search = require('orgmode.files.elements.search')
 local OrgAgendaTodosType = require('orgmode.agenda.types.todo')
 local Input = require('orgmode.ui.input')
-local FileHeadline = require('orgmode.files.file_headline')
 
 ---@alias OrgAgendaTodoIgnoreDeadlinesTypes 'all' | 'near' | 'far' | 'past' | 'future'
 ---@alias OrgAgendaTodoIgnoreScheduledTypes 'all' | 'past' | 'future'
@@ -54,24 +53,17 @@ function OrgAgendaTagsType:prepare()
   return self:get_tags()
 end
 
-function OrgAgendaTagsType:get_file_headlines(file)
-  -- Cache search object to avoid re-parsing same query for every file
-  -- Re-create if query changed (e.g., user refreshed with new search)
+function OrgAgendaTagsType:_get_search()
   if not self._cached_search or self._cached_search.term ~= self.match_query then
     self._cached_search = Search:new(self.match_query)
   end
+  return self._cached_search
+end
 
-  local headlines = {}
-
-  -- Add file-level headline (virtual headline representing FILETAGS)
-  local file_headline = FileHeadline:new(file)
-  if self:_headline_matches(file_headline) then
-    table.insert(headlines, file_headline)
-  end
-
-  -- Add regular headlines from the file
-  local regular_headlines = file:apply_search(self._cached_search, self.todo_only)
-  local search_tags = self._cached_search:get_search_tags()
+function OrgAgendaTagsType:get_file_headlines(file)
+  local search = self:_get_search()
+  local regular_headlines = file:apply_search(search, self.todo_only)
+  local search_tags = search:get_search_tags()
   regular_headlines = vim.tbl_filter(function(headline)
     return not headline:should_filter_tags(search_tags)
   end, regular_headlines)
@@ -122,55 +114,14 @@ function OrgAgendaTagsType:get_file_headlines(file)
     end, regular_headlines)
   end
 
-  -- Append regular headlines to result
-  utils.concat(headlines, regular_headlines, true)
-
-  return headlines
+  return regular_headlines
 end
 
----@private
----@param headline OrgHeadline | OrgFileHeadline
----@return boolean
-function OrgAgendaTagsType:_headline_matches(headline)
-  -- Skip archived check for file-level headlines
-  if not headline.is_file_level and headline:is_archived() then
-    return false
-  end
-
-  -- Skip todo-only check for file-level headlines
-  if self.todo_only and not headline.is_file_level and not headline:is_todo() then
-    return false
-  end
-
-  -- Check search query
-  if self._cached_search then
-    -- For file-level headlines, check if filetags should be filtered
-    if headline.is_file_level and headline.should_filter_filetags then
-      local search_tags = self._cached_search:get_search_tags()
-      if headline:should_filter_filetags(search_tags) then
-        return false
-      end
-    end
-
-    -- For regular headlines, check if headline tags should be filtered
-    if not headline.is_file_level and headline.should_filter_tags then
-      local search_tags = self._cached_search:get_search_tags()
-      if headline:should_filter_tags(search_tags) then
-        return false
-      end
-    end
-
-    local ok = self._cached_search:check({
-      props = headline.is_file_level and {} or headline:build_search_props(),
-      tags = headline:get_tags(),
-      todo = headline:get_todo() or '',
-    })
-    if not ok then
-      return false
-    end
-  end
-
-  return true
+---@param headline OrgFileHeadline|OrgIndexedFileHeadline
+function OrgAgendaTagsType:_file_headline_matches(headline)
+  local search = self:_get_search()
+  return not headline:should_filter_filetags(search:get_search_tags())
+    and search:check({ props = {}, tags = headline:get_tags(), todo = '' })
 end
 
 function OrgAgendaTagsType:get_tags()
@@ -207,27 +158,16 @@ function OrgAgendaTagsType:_index_headline_matches(headline)
     return false
   end
 
-  if not self._cached_search or self._cached_search.term ~= self.match_query then
-    self._cached_search = Search:new(self.match_query)
+  local search = self:_get_search()
+  if headline:should_filter_tags(search:get_search_tags()) then
+    return false
   end
-
-  if self._cached_search then
-    -- Check if headline tags should be filtered (for indexed headlines)
-    if headline.should_filter_tags then
-      local search_tags = self._cached_search:get_search_tags()
-      if headline:should_filter_tags(search_tags) then
-        return false
-      end
-    end
-
-    local ok = self._cached_search:check({
-      props = headline:build_search_props(),
-      tags = headline:get_tags(),
-      todo = headline:get_todo() or '',
-    })
-    if not ok then
-      return false
-    end
+  if not search:check({
+    props = headline:build_search_props(),
+    tags = headline:get_tags(),
+    todo = headline:get_todo() or '',
+  }) then
+    return false
   end
 
   if not self:_matches_filters(headline) then

@@ -708,7 +708,7 @@ memoize('get_disable_filetags_filter')
 --- If empty string, all filetags are disabled
 --- @return string[] | nil Returns nil if directive not present, empty array if all disabled, array of tags if specific ones
 function OrgFile:get_disable_filetags_filter()
-  local directive_value = self:_get_directive('disable_filetags_filter')
+  local directive_value = self:_get_directive('disable_filetags_filter', false, '')
   if not directive_value then
     return nil -- Directive not present, no filtering
   end
@@ -723,7 +723,7 @@ memoize('get_noinherit_tags')
 --- If NOINHERIT is empty/true, returns special marker indicating all tags should be excluded
 --- @return string[] | boolean
 function OrgFile:get_noinherit_tags()
-  local noinherit_value = self:_get_directive('noinherit')
+  local noinherit_value = self:_get_directive('noinherit', false, '')
   if not noinherit_value then
     return {}
   end
@@ -1031,8 +1031,9 @@ end
 ---@private
 ---@param directive_name string
 ---@param all_matches? boolean If true, returns an array of all matching directive values
+---@param empty_value? string Value for a directive present without a value node
 ---@return  string[] | string | nil
-function OrgFile:_get_directive(directive_name, all_matches)
+function OrgFile:_get_directive(directive_name, all_matches, empty_value)
   self:parse(true)
   local directives_body = self.root:field('body')[1]
   if not directives_body then
@@ -1063,10 +1064,10 @@ function OrgFile:_get_directive(directive_name, all_matches)
     local name = directive:field('name')[1]
     local value = directive:field('value')[1]
 
-    if name and value then
+    if name and (value or empty_value) then
       local name_text = self:get_node_text(name)
       if name_text:lower() == directive_name:lower() then
-        return self:get_node_text(value)
+        return value and self:get_node_text(value) or empty_value
       end
     end
   end

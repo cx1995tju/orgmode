@@ -27,6 +27,7 @@ local Promise = require('orgmode.utils.promise')
 ---@field id? string
 
 ---@class OrgAgendaTodosType:OrgAgendaViewType
+---@field _file_headline_matches? fun(self: OrgAgendaTodosType, entry: OrgFileHeadline|OrgIndexedFileHeadline): boolean
 ---@field requires_file_contents? boolean
 ---@field files OrgFiles
 ---@field highlighter OrgHighlighter
@@ -291,21 +292,21 @@ function OrgAgendaTodosType:_get_headlines()
     table.insert(siblings, headline)
   end
 
+  local function add_file_root(entry)
+    if self:_file_headline_matches(entry) and self:_matches_filters(entry) then
+      add(entry)
+      return entry
+    end
+  end
+
   local index = self.files.index
   local headlines = not self.requires_file_contents and index and index:get_all_headlines()
-  if headlines and #headlines > 0 then
+  if headlines and (#headlines > 0 or (self._file_headline_matches and index.data and next(index.data.files))) then
     local file_roots = {}
-    if self._headline_matches then
+    if self._file_headline_matches then
       local IndexedFileHeadline = require('orgmode.files.indexed_file_headline')
-      if not self._cached_search or self._cached_search.term ~= self.match_query then
-        self._cached_search = require('orgmode.files.elements.search'):new(self.match_query)
-      end
       for filename, data in utils.sorted_pairs(index.data.files) do
-        local entry = IndexedFileHeadline:new(data, filename)
-        if self:_headline_matches(entry) and self:_matches_filters(entry) then
-          file_roots[filename] = entry
-          add(entry)
-        end
+        file_roots[filename] = add_file_root(IndexedFileHeadline:new(data, filename))
       end
     end
 
@@ -330,21 +331,19 @@ function OrgAgendaTodosType:_get_headlines()
     for _, file in ipairs(self.files:all()) do
       local ancestors = {}
       local file_root
+      if self._file_headline_matches and not file:is_archive_file() then
+        file_root = add_file_root(require('orgmode.files.file_headline'):new(file))
+      end
       for _, headline in ipairs(self:get_file_headlines(file)) do
         if self:_matches_filters(headline) then
-          if rawget(headline, 'is_file_level') then
-            file_root = headline
-            add(headline)
-          else
-            -- Parsed query results are already filtered. Their section ranges
-            -- identify the nearest visible ancestor even across skipped headings.
-            local range = headline:get_range()
-            while #ancestors > 0 and ancestors[#ancestors]:get_range().end_line < range.start_line do
-              table.remove(ancestors)
-            end
-            add(headline, ancestors[#ancestors] or file_root)
-            table.insert(ancestors, headline)
+          -- Parsed query results are already filtered. Their section ranges
+          -- identify the nearest visible ancestor even across skipped headings.
+          local range = headline:get_range()
+          while #ancestors > 0 and ancestors[#ancestors]:get_range().end_line < range.start_line do
+            table.remove(ancestors)
           end
+          add(headline, ancestors[#ancestors] or file_root)
+          table.insert(ancestors, headline)
         end
       end
     end

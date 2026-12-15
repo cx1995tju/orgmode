@@ -1,4 +1,5 @@
 local config = require('orgmode.config')
+local filter_tags = require('orgmode.agenda.filter_tags')
 local TodoFilter = require('orgmode.agenda.types.todo_filter')
 
 local Opportunities = setmetatable({}, { __index = TodoFilter })
@@ -16,14 +17,17 @@ function Opportunities:new(opts)
   return view
 end
 
----@param headline OrgHeadline|OrgIndexedHeadline
+---@param headline OrgHeadline|OrgIndexedHeadline|OrgFileHeadline|OrgIndexedFileHeadline
 function Opportunities:_headline_matches_type_filter(headline)
-  for _, tag in ipairs(headline:get_tags()) do
-    if self.tags[vim.fn.tolower(tag)] and not headline:should_filter_tags({ tag }) then
+  local file_level = rawget(headline, 'is_file_level')
+  for _, tag in ipairs(filter_tags(headline)) do
+    if self.tags[vim.fn.tolower(tag)] and (file_level or not headline:should_filter_tags({ tag })) then
       return true
     end
   end
   return false
 end
+
+Opportunities._file_headline_matches = Opportunities._headline_matches_type_filter
 
 return Opportunities

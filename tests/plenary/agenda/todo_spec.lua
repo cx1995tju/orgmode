@@ -164,6 +164,162 @@ describe('Agenda dispatcher', function()
       end)
     end)
 
+    it('shows opportunity files and filters existing entries by FILETAGS using ' .. source, function()
+      local paths = helpers.create_agenda_files({
+        {
+          filename = 'notes.org',
+          content = {
+            '#+CATEGORY: Notes',
+            '#+TITLE: Field notes',
+            '#+FILETAGS: :IDEA:Research:',
+            '* NEXT Explore :chance:urgent:',
+            '* NEXT Read',
+          },
+        },
+        {
+          filename = 'empty.org',
+          content = { '#+CATEGORY: Empty', '#+filetags: :thought:trend:' },
+        },
+        {
+          filename = 'other.org',
+          content = {
+            '#+CATEGORY: Other',
+            '#+FILETAGS: :idea:Private:',
+            '#+DISABLE_FILETAGS_FILTER: :IDEA:',
+            '* NEXT Other',
+          },
+        },
+        {
+          filename = 'hidden.org',
+          content = { '#+CATEGORY: Hidden', '#+FILETAGS: :trend:', '#+DISABLE_FILETAGS_FILTER:', '* NEXT Hidden' },
+        },
+      }, {
+        org_use_tag_inheritance = false,
+        org_todo_keywords = { 'NEXT', '|', 'DONE' },
+        org_agenda_sorting_strategy = { tags = { 'category-up' } },
+      })
+      with_source(source, function()
+        orgmode.agenda:open_by_key('O'):wait()
+        assert.are.same({
+          'Empty:', '  [FILE] empty', 'Notes:', '  [FILE] Field notes', '    NEXT Explore',
+        }, outline())
+        local function filter(query, expected)
+          orgmode.agenda.filters:parse(query)
+          orgmode.agenda:render()
+          assert.are.same(expected, outline(), query)
+        end
+        filter('research', { 'Notes:', '  [FILE] Field notes', '    NEXT Explore' })
+        filter('research+urgent', { 'Notes:', '  NEXT Explore' })
+
+        orgmode.agenda:open_by_key('n'):wait()
+        local filters = orgmode.agenda.filters
+        filters:parse_available_filters(orgmode.agenda.views)
+        assert.are.same({ 'Research' }, filters:get_completion_list('res'))
+        assert.are.same({}, filters:get_completion_list('tre'))
+        filter('idea', { 'Notes:', '  NEXT Explore', '  NEXT Read' })
+        filter([[tag~"^resear"+urgent]], { 'Notes:', '  NEXT Explore' })
+        filter('private-idea', { 'Other:', '  NEXT Other' })
+
+        orgmode.agenda:open_by_key('O'):wait()
+        assert.is_true(vim.fn.search('Field notes', 'w') > 0)
+        orgmode.agenda:switch_to_item()
+        assert.are.equal(vim.uv.fs_realpath(paths['notes.org']), vim.uv.fs_realpath(vim.api.nvim_buf_get_name(0)))
+        assert.are.equal(1, vim.fn.line('.'))
+      end)
+    end)
+
+    it('sorts FILETAGS rows at the default priority alongside headlines using ' .. source, function()
+      helpers.create_agenda_files({
+        {
+          filename = 'sorted.org',
+          content = { '#+CATEGORY: Notes', '#+FILETAGS: :idea:warning:' },
+        },
+        {
+          filename = 'priorities.org',
+          content = {
+            '#+CATEGORY: Tasks',
+            '* [#C] Later :idea:warning:',
+            ':PROPERTIES:',
+            ':CATEGORY: Backlog',
+            ':END:',
+            '* [#A] First :idea:warning:',
+          },
+        },
+      }, {
+        org_use_tag_inheritance = false,
+      })
+      with_source(source, function()
+        local sorting = require('orgmode.config').org_agenda_sorting_strategy
+        local defaults = require('orgmode.config.defaults').org_agenda_sorting_strategy
+        helpers.with_var(sorting, 'tags', defaults.tags, function()
+          for _, key in ipairs({ 'O', 'W' }) do
+            orgmode.agenda:open_by_key(key):wait()
+            assert.are.same({
+              'Tasks:', '  [#A] First', 'Notes:', '  [FILE] sorted', 'Backlog:', '  [#C] Later',
+            }, outline())
+          end
+        end)
+      end)
+    end)
+
+    it('keeps explicit headline tags when a file tag is disabled using ' .. source, function()
+      helpers.create_agenda_files({
+        {
+          filename = 'disabled.org',
+          content = {
+            '#+CATEGORY: Work',
+            '#+FILETAGS: :idea:Team:',
+            '#+disable_filetags_filter: :idea:',
+            '* NEXT Inherited',
+            '* NEXT Explicit :idea:',
+          },
+        },
+      }, {
+        org_use_tag_inheritance = true,
+        org_todo_keywords = { 'NEXT', '|', 'DONE' },
+      })
+      with_source(source, function()
+        orgmode.agenda:open_by_key('O'):wait()
+        assert.are.same({ 'Work:', '  NEXT Explicit' }, outline())
+        orgmode.agenda:open_by_key('n'):wait()
+        orgmode.agenda.filters:parse('team+idea')
+        orgmode.agenda:render()
+        assert.are.same({ 'Work:', '  NEXT Explicit' }, outline())
+      end)
+    end)
+
+    it('matches file tags independently of inheritance in the calendar using ' .. source, function()
+      local date = os.date('SCHEDULED: <%Y-%m-%d %a>')
+      helpers.create_agenda_files({
+        {
+          filename = 'project.org',
+          content = { '#+CATEGORY: Work', '#+FILETAGS: :idea:', '#+noinherit:', '* Plan :review:', date },
+        },
+        { filename = 'other.org', content = { '* Other :review:', date } },
+      }, {
+        org_use_tag_inheritance = true,
+        org_agenda_span = 'day',
+        ui = { input = { use_vim_ui = true } },
+      })
+      with_source(source, function()
+        orgmode.agenda:open_by_key('O'):wait()
+        assert.are.same({ 'Work:', '  [FILE] project' }, outline())
+        orgmode.agenda:open_by_key('a'):wait()
+        helpers.with_var(vim.ui, 'input', function(_, done)
+          done('idea+review')
+        end, function()
+          orgmode.agenda:filter():wait()
+        end)
+        local titles = {}
+        for _, line in ipairs(orgmode.agenda.views[1]:get_lines()) do
+          if line.headline then
+            table.insert(titles, (line.headline:get_title()))
+          end
+        end
+        assert.are.same({ 'Plan' }, titles)
+      end)
+    end)
+
     it('groups inherited and path-derived categories across files using ' .. source, function()
       helpers.create_agenda_files({
         {

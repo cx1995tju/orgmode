@@ -663,6 +663,10 @@ The view includes non-archived headlines with any of these tags, regardless
 of TODO state. It matches whole tag names without regard to case and follows
 =org_use_tag_inheritance=. A headline with several matching tags appears once.
 
+A matching =#+FILETAGS:= directive also adds a file row, even if the file has
+no headlines or tag inheritance is off. Press =<Enter>= on the row to open
+the file. Matching headlines appear beneath it within the same category.
+
 Supply a list of tag names without colons to replace the defaults. An empty
 list shows no headlines.
 
@@ -1659,6 +1663,12 @@ sensitive by default.
 Use vim regex flag =\c= to make it case insensitive. See
 =:help vim.regex()= and =:help /magic=.
 Pressing =<TAB>= in filter prompt autocompletes categories and tags.
+
+The =/= filter also matches =#+FILETAGS:= on each entry's source file,
+independently of tag inheritance. For example, if a file contains
+=#+FILETAGS: :research:=, use =research+urgent= to keep its entries tagged
+=urgent=. File tags support completion, exclusions and regular expressions.
+Use =#+DISABLE_FILETAGS_FILTER:= to exclude file tags from filtering.
 
 Use =~"pattern"= to match a Vim regular expression anywhere in a category
 name or an individual tag. To search just one field, use =category~"^team/"=

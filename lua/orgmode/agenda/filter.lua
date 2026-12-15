@@ -8,6 +8,7 @@
 ---@field _search OrgSearch?
 local AgendaFilter = {}
 local Search = require('orgmode.files.elements.search')
+local filter_tags = require('orgmode.agenda.filter_tags')
 
 ---@param opts? { types?: ('tags' | 'categories')[] }
 ---@return OrgAgendaFilter
@@ -54,7 +55,7 @@ function AgendaFilter:_match_search(headline)
   if vim.trim(self.term) ~= '' then
     local rgx = vim.regex(self.term) --[[@as vim.regex]]
     -- For file-level headlines, also match against filename and category
-    if headline.is_file_level then
+    if rawget(headline, 'is_file_level') then
       local title_match = rgx:match_str(headline:get_title()) and true or false
       local category_match = rgx:match_str(headline:get_category()) and true or false
       local filename_match = rgx:match_str(headline:get_filename()) and true or false
@@ -72,7 +73,7 @@ function AgendaFilter:_match_search(headline)
       todo = headline:get_todo() or '',
       level = headline:get_level(),
     }),
-    tags = vim.tbl_contains(self.types, 'tags') and headline:get_tags() or {},
+    tags = vim.tbl_contains(self.types, 'tags') and filter_tags(headline, true) or {},
     category = vim.tbl_contains(self.types, 'categories') and category or nil,
     todo = headline:get_todo() or '',
   })
@@ -105,8 +106,9 @@ end
 function AgendaFilter:_match(headline)
   local filters = {}
   if vim.tbl_contains(self.types, 'tags') then
+    local tags = filter_tags(headline, true)
     table.insert(filters, function(tag)
-      return headline:has_tag(tag)
+      return vim.tbl_contains(tags, tag)
     end)
   end
   if vim.tbl_contains(self.types, 'categories') then
@@ -199,7 +201,7 @@ function AgendaFilter:parse_available_filters(agenda_views)
           add_value(line.headline:get_category())
         end
         if vim.tbl_contains(self.types, 'tags') then
-          for _, tag in ipairs(line.headline:get_tags()) do
+          for _, tag in ipairs(filter_tags(line.headline, true)) do
             add_value(tag)
           end
         end

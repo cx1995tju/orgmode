@@ -94,6 +94,8 @@ function FileHeadline:get_priority()
   return self._virtual_priority
 end
 
+FileHeadline.get_priority_sort_value = Headline.get_priority_sort_value
+
 ---Override get_todo
 ---@return string | nil
 function FileHeadline:get_todo()

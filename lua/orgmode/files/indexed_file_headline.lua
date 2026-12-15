@@ -121,6 +121,8 @@ function IndexedFileHeadline:get_priority()
   return self._virtual_priority
 end
 
+IndexedFileHeadline.get_priority_sort_value = Headline.get_priority_sort_value
+
 ---Override get_todo
 ---@return string | nil
 function IndexedFileHeadline:get_todo()

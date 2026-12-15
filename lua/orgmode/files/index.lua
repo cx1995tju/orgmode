@@ -2,7 +2,7 @@ local utils = require('orgmode.utils')
 local config = require('orgmode.config')
 local IndexedHeadline = require('orgmode.files.indexed_headline')
 local OrgFile = require('orgmode.files.file')
-local INDEX_VERSION = 5
+local INDEX_VERSION = 7
 
 ---@class OrgIndex
 ---@field path string
@@ -291,37 +291,19 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
         elseif directive == 'title' then
           file_title = file_title or value
           goto continue
+        elseif directive == 'filetags' then
+          file_tags = utils.parse_tags_string(value)
+          goto continue
+        elseif directive == 'disable_filetags_filter' then
+          disable_filetags_filter = utils.parse_tags_string(value)
+          goto continue
+        elseif directive == 'noinherit' then
+          local lower = value:lower()
+          file_noinherit_all = lower == '' or lower == 't' or lower == 'true'
+          file_noinherit_tags = utils.parse_tags_string(value)
+          goto continue
         end
       end
-    end
-
-    local ftags = line:match('^%s*#%+FILETAGS:%s*(.-)%s*$')
-    if ftags then
-      file_tags = utils.parse_tags_string(ftags)
-      goto continue
-    end
-
-    local disable_filter = line:match('^%s*#%+DISABLE_FILETAGS_FILTER:%s*(.-)%s*$')
-    if disable_filter then
-      if disable_filter == '' then
-        disable_filetags_filter = {} -- Empty means disable all
-      else
-        disable_filetags_filter = utils.parse_tags_string(disable_filter)
-      end
-      goto continue
-    end
-
-    local noinherit = line:match('^%s*#%+NOINHERIT:%s*(.-)%s*$')
-    if noinherit then
-      local noinherit_val = noinherit:lower()
-      -- If value is empty, 't', or 'true', exclude all FILETAGS
-      if noinherit_val == '' or noinherit_val == 't' or noinherit_val == 'true' then
-        file_noinherit_all = true
-      else
-        -- Otherwise, parse as specific tags to exclude
-        file_noinherit_tags = utils.parse_tags_string(noinherit)
-      end
-      goto continue
     end
 
     -- File-level properties drawer (before first headline)
@@ -598,11 +580,11 @@ function OrgIndex:_parse_headline_line(rest, todo_lookup)
     title = title:sub(#first_word + 2)
   end
 
-  local prio = title:match('^%s*%[#([ABC])%]')
+  local prio, after_priority = title:match('^%s*%[#([ABC])%]()')
   local priority = ''
   if prio then
     priority = prio
-    title = title:gsub('^%s*%#[^%]]+%]', '')
+    title = title:sub(after_priority)
   end
 
   title = title:match('^%s*(.-)%s*$') or ''
