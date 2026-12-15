@@ -18,7 +18,7 @@ end
 
 describe('Agenda dispatcher', function()
   for _, source in ipairs({ 'index', 'parsed files' }) do
-    it('opens the calendar and the six outline views using ' .. source, function()
+    it('opens the calendar and outline views using ' .. source, function()
       local paths = helpers.create_agenda_files({
         {
           filename = 'a.org',
@@ -61,7 +61,7 @@ describe('Agenda dispatcher', function()
         local keys = vim.tbl_map(function(item)
           return item.key
         end, orgmode.agenda:_build_menu().items)
-        assert.are.same({ 'a', 'n', 'A', 't', 'W', 'M', 'S' }, keys)
+        assert.are.same({ 'a', 'n', 'A', 't', 'W', 'O', 'M', 'S' }, keys)
 
         orgmode.agenda:open_by_key('a'):wait()
         local calendar = orgmode.agenda.views[1]:get_lines()
@@ -118,6 +118,49 @@ describe('Agenda dispatcher', function()
         orgmode.agenda:switch_to_item()
         assert.are.equal(vim.uv.fs_realpath(paths['c.org']), vim.uv.fs_realpath(vim.api.nvim_buf_get_name(0)))
         assert.are.equal(5, vim.fn.line('.'))
+      end)
+    end)
+
+    it('matches any configured opportunity tag using ' .. source, function()
+      helpers.create_agenda_files({
+        {
+          filename = 'ideas.org',
+          content = {
+            '#+CATEGORY: thought',
+            '* Sketch :thought:',
+            '** NEXT Explore :Chance:',
+            '** Untagged',
+            '* DONE Review :TREND:',
+            '* Combined :chance:trend:',
+            '* Other :afterthought:',
+            '* Archived :thought:ARCHIVE:',
+            '* Disabled :chance:',
+            ':PROPERTIES:',
+            ':DISABLE_TAG_FILTER: :chance:',
+            ':END:',
+            '* Prototype :idea:',
+            '* Custom :lead:',
+          },
+        },
+      }, {
+        org_use_tag_inheritance = false,
+        org_todo_keywords = { 'NEXT', '|', 'DONE' },
+      })
+      with_source(source, function()
+        orgmode.agenda:open_by_key('O'):wait()
+        assert.are.same({
+          'thought:', '  Sketch', '    NEXT Explore', '  DONE Review', '  Combined', '  Prototype',
+        }, outline())
+
+        local opts = require('orgmode.config').opts
+        helpers.with_var(opts, 'org_agenda_opportunity_tags', { 'LEAD' }, function()
+          orgmode.agenda:open_by_key('O'):wait()
+          assert.are.same({ 'thought:', '  Custom' }, outline())
+        end)
+        helpers.with_var(opts, 'org_agenda_opportunity_tags', {}, function()
+          orgmode.agenda:open_by_key('O'):wait()
+          assert.are.same({}, outline())
+        end)
       end)
     end)
 

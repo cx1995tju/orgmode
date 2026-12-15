@@ -651,6 +651,27 @@ If =org_agenda_start_on_weekday= is =false=, and =org_agenda_start_day=
 is =-2d=,
 agenda will always show current week from today - 2 days
 
+*** org_agenda_opportunity_tags
+:PROPERTIES:
+:CUSTOM_ID: org_agenda_opportunity_tags
+:END:
+- Type: =string[]=
+- Default: ={ 'thought', 'chance', 'trend', 'idea' }=
+
+Press =<Leader>oaO= or run =:Org agenda O= to open Opportunities.
+The view includes non-archived headlines with any of these tags, regardless
+of TODO state. It matches whole tag names without regard to case and follows
+=org_use_tag_inheritance=. A headline with several matching tags appears once.
+
+Supply a list of tag names without colons to replace the defaults. An empty
+list shows no headlines.
+
+#+begin_src lua
+require('orgmode').setup({
+  org_agenda_opportunity_tags = { 'idea', 'lead' },
+})
+#+end_src
+
 *** org_agenda_custom_commands
 :PROPERTIES:
 :CUSTOM_ID: org_agenda_custom_commands
@@ -1360,6 +1381,7 @@ There are only 2 global mappings that are accessible from everywhere.
 - Mapped to: =<Leader>oa=
 Open the agenda menu. Press =a= for the calendar agenda, which shows dated
 entries over the configured =org_agenda_span=. Press =A= for NEXT and ACTIVE.
+Press =O= for Opportunities, filtered by [[#org_agenda_opportunity_tags][org_agenda_opportunity_tags]].
 In the list views, each category appears once as a top-level heading and
 collects matching entries from all agenda files. Category names match regardless
 of case. Within a category, each headline appears under its nearest visible
@@ -3110,6 +3132,7 @@ n NEXT
 A NEXT, ACTIVE
 t NEXT, ACTIVE, WATCH, SOMEDAY
 W WARNING
+O Opportunities
 M Match
 S Search
 #+end_example

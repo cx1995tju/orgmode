@@ -10,6 +10,7 @@ return {
   states('A', 'NEXT', 'ACTIVE'),
   states('t', 'NEXT', 'ACTIVE', 'WATCH', 'SOMEDAY'),
   { key = 'W', label = 'WARNING', view = 'tags', opts = { match_query = 'warning|WARNING', header = 'WARNING' } },
+  { key = 'O', label = 'Opportunities', view = 'opportunities' },
   { key = 'M', label = 'Match', view = 'tags' },
   { key = 'S', label = 'Search', view = 'search' },
 }

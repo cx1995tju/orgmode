@@ -9,7 +9,7 @@
 ---@field redraw? fun(self: OrgAgendaViewType): OrgPromise<OrgAgendaViewType>
 ---@field redo? fun(self: OrgAgendaViewType): OrgPromise<OrgAgendaViewType>
 
----@alias OrgAgendaTypes 'agenda' | 'todo' | 'todo_filter' | 'waiting' | 'tags' | 'tags_todo' | 'tags_not_done' | 'search'
+---@alias OrgAgendaTypes 'agenda' | 'todo' | 'todo_filter' | 'waiting' | 'opportunities' | 'tags' | 'tags_todo' | 'tags_not_done' | 'search'
 local todo_filter = require('orgmode.agenda.types.todo_filter')
 return {
   agenda = require('orgmode.agenda.types.agenda'),
@@ -21,6 +21,7 @@ return {
   done = todo_filter,
   watch = todo_filter,
 
+  opportunities = require('orgmode.agenda.types.opportunities'),
   tags = require('orgmode.agenda.types.tags'),
   tags_todo = require('orgmode.agenda.types.tags_todo'),
   tags_not_done = require('orgmode.agenda.types.tags_not_done'),

@@ -704,6 +704,26 @@ Example: If `org_agenda_start_on_weekday` is `false`, and
 today - 2 days
 
 
+org_agenda_opportunity_tags              *orgmode-org_agenda_opportunity_tags*
+
+- Type: `string[]`
+- Default: `{ 'thought', 'chance', 'trend', 'idea' }`
+
+Press `<Leader>oaO` or run `:Org agenda O` to open Opportunities.
+The view includes non-archived headlines with any of these tags, regardless
+of TODO state. It matches whole tag names without regard to case and follows
+`org_use_tag_inheritance`. A headline with several matching tags appears once.
+
+Supply a list of tag names without colons to replace the defaults. An empty
+list shows no headlines.
+
+>lua
+    require('orgmode').setup({
+      org_agenda_opportunity_tags = { 'idea', 'lead' },
+    })
+<
+
+
 org_agenda_custom_commands                *orgmode-org_agenda_custom_commands*
 
 - Type: `table<string, OrgAgendaCustomCommand>`
@@ -1428,6 +1448,7 @@ org_agenda                                                *orgmode-org_agenda*
 
 Open the agenda menu. Press `a` for the calendar agenda, which shows dated
 entries over the configured `org_agenda_span`. Press `A` for NEXT and ACTIVE.
+Press `O` for Opportunities, filtered by |orgmode-org_agenda_opportunity_tags|.
 In the list views, each category appears once as a top-level heading and
 collects matching entries from all agenda files. Category names match
 regardless of case. Within a category, each headline appears under its nearest
@@ -3149,6 +3170,7 @@ The menu is used when selecting further actions in `agenda`, `capture` and
     A NEXT, ACTIVE
     t NEXT, ACTIVE, WATCH, SOMEDAY
     W WARNING
+    O Opportunities
     M Match
     S Search
 <
