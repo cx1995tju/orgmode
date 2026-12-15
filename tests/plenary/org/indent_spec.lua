@@ -258,7 +258,7 @@ describe('with "indent",', function()
   end)
 
   it('"0gg=G" reindents the whole file', function()
-    -- test_full_reindent()
+    test_full_reindent()
   end)
 
   it('a newly written list is well indented', function()
@@ -281,6 +281,86 @@ end)
 describe('with "noindent",', function()
   before_each(function()
     config:extend({ org_startup_indented = false })
+  end)
+
+  it('keeps deep lists aligned across tabs, continuations and embedded blocks', function()
+    helpers.create_file({
+      '*** Heading',
+      '- first',
+      '\t10. second',
+      '\t\t+ third',
+      '\t\t\t- fourth',
+      '\t\t\t  continued',
+      '\t\t\t  #+begin_example',
+      '\t\t\t  code',
+      '\t\t\t    nested',
+      '\t\t\t  #+end_example',
+      '\t\t+ third sibling',
+      '\t11. second sibling',
+      '- first sibling',
+    })
+    vim.bo.tabstop = 8
+    vim.bo.expandtab = false
+    helpers.with_var(config, 'org_adapt_indentation', true, function()
+      vim.cmd('silent normal! gg=G')
+      local formatted = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+      local widths = {}
+      for row = 1, #formatted do
+        widths[row] = vim.fn.indent(row)
+      end
+      assert.are.same({ 0, 4, 6, 10, 12, 14, 14, 14, 16, 14, 10, 6, 4 }, widths)
+      vim.cmd('silent normal! gg=G')
+      expect_whole_buffer(formatted)
+    end)
+  end)
+
+  it('aligns a partial range to a parent with a tab after its bullet', function()
+    helpers.create_file({
+      '* Heading',
+      '  - first',
+      '    -\tsecond',
+      '          - third',
+      '             - fourth',
+      '                 continued',
+      '          - sibling',
+    })
+    vim.bo.tabstop = 8
+    vim.bo.expandtab = true
+    vim.cmd('silent normal! zR4G=G')
+    expect_whole_buffer({
+      '* Heading',
+      '  - first',
+      '    -\tsecond',
+      '        - third',
+      '          - fourth',
+      '            continued',
+      '        - sibling',
+    })
+  end)
+
+  it('uses the original nesting throughout a range reindent', function()
+    helpers.create_file({ '*** Heading', '- first', '  - second', '    - third', '      - fourth', '  - sibling' })
+    vim.bo.expandtab = true
+    local indent = require('orgmode.org.indent')
+    local original = indent.indentexpr
+    helpers.with_var(config, 'org_adapt_indentation', true, function()
+      helpers.with_var(indent, 'indentexpr', function()
+        if vim.v.lnum == 4 then
+          collectgarbage('collect')
+        end
+        return original()
+      end, function()
+        vim.cmd('silent normal! gg=G')
+      end)
+    end)
+    expect_whole_buffer({
+      '*** Heading',
+      '    - first',
+      '      - second',
+      '        - third',
+      '          - fourth',
+      '      - sibling',
+    })
   end)
 
   it('reindents sections and lists around a transposed LaTeX matrix', function()
@@ -334,7 +414,7 @@ describe('with "noindent",', function()
   end)
 
   it('"0gg=G" reindents the whole file', function()
-    -- test_full_reindent()
+    helpers.with_var(config, 'org_adapt_indentation', true, test_full_reindent)
   end)
 
   it('a newly written list is well indented', function()

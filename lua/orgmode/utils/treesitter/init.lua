@@ -195,8 +195,10 @@ end
 function M.memoize_by_buf_tick(fn, options)
   options = options or {}
 
-  ---@type table<string, {result: any, last_tick: integer}>
-  local cache = setmetatable({}, { __mode = 'kv' })
+  -- A range reindent changes lines before Neovim advances changedtick. Keep
+  -- the original matches alive for the whole tick, even across a GC cycle.
+  ---@type table<string|integer, {result: any, last_tick: integer}>
+  local cache = {}
   local key_fn = options.key or function(a)
     return a
   end

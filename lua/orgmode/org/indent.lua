@@ -1,7 +1,5 @@
 local config = require('orgmode.config')
-local VirtualIndent = require('orgmode.ui.virtual_indent')
 local ts_utils = require('orgmode.utils.treesitter')
-local utils = require('orgmode.utils')
 ---@type vim.treesitter.Query
 local query = nil
 
@@ -17,16 +15,22 @@ local function get_indent_pad(linenr, bufnr)
   return 0
 end
 
+local function list_body_indent(item)
+  -- The item has already been reindented, or lies outside the range.
+  local indent = vim.fn.indent(item.line_nr)
+  -- Tabs after the bullet expand relative to its new display column.
+  return indent + vim.fn.strdisplaywidth(item.prefix, indent)
+end
+
 local function get_indent_for_match(matches, linenr, mode, bufnr)
   linenr = linenr or vim.v.lnum
   mode = mode or vim.fn.mode()
   local prev_linenr = vim.fn.prevnonblank(linenr - 1)
   local match = matches[linenr]
   local prev_line_match = matches[prev_linenr]
-  local indent = 0
 
   if not match and not prev_line_match then
-    return indent + get_indent_pad(linenr, bufnr)
+    return get_indent_pad(linenr, bufnr)
   end
 
   match = match or {}
@@ -41,30 +45,10 @@ local function get_indent_for_match(matches, linenr, mode, bufnr)
     return 0
   end
   if match.type == 'listitem' then
-    -- We first figure out the indent of the first line of a listitem. Then we
-    -- check if we're on the first line or a "hanging" line. In the latter
-    -- case, we add the overhang.
-    local first_line_indent = nil
-    local parent_linenr = match.nesting_parent_linenr
-    if parent_linenr then
-      local parent_match = matches[parent_linenr]
-      if parent_match.type == 'listitem' then
-        -- Nested listitem. We recursively find the correct indent for this
-        -- based on its parents correct indentation level.
-        first_line_indent = vim.fn.indent(parent_linenr) + parent_match.overhang
-      end
-    end
-    -- If the first_line_indent wasn't found then this is the root of the list, as such we just pad accordingly
-    indent = first_line_indent or (0 + get_indent_pad(linenr, bufnr))
-    -- If the current line is hanging content as part of the listitem but not on the same line we want to indent it
-    -- such that it's in line with the general content body, not the bullet.
-    --
-    -- - I am the "first" line listitem
-    --   I am the content body as part of the listitem, but on a different line!
     if linenr ~= match.line_nr then
-      indent = indent + match.overhang
+      return list_body_indent(match)
     end
-    return indent
+    return match.list_parent and list_body_indent(match.list_parent) or get_indent_pad(linenr, bufnr)
   end
   -- node type is nil while inserting!
   local is_inserting = (not match.type) or mode:match('^[iR]')
@@ -72,23 +56,13 @@ local function get_indent_for_match(matches, linenr, mode, bufnr)
     -- While inserting, we also count the non-listitem line *after* a listitem as
     -- part of the listitem. Keep in mind that double empty lines end a list as
     -- per Orgmode syntax.
-    --
-    -- After the first line of a listitem, we have to add the overhang to the
-    -- listitem's own base indent. After all further lines, we can simply copy
-    -- the indentation.
-    indent = get_indent_for_match(matches, prev_linenr, mode, bufnr)
-    if prev_linenr == prev_line_match.line_nr then
-      indent = indent + prev_line_match.overhang
-    end
-    return indent
+    return list_body_indent(prev_line_match)
   end
-  if match.indent_type == 'block' then
-    -- Blocks do some precalculation of their own against the intended indent level of the parent. As such we just want
-    -- to return their indent without any other modifications.
-    return match.indent
+  if match.type == 'block' then
+    return (match.list_parent and list_body_indent(match.list_parent) or 0) + match.indent
   end
 
-  return indent + get_indent_pad(linenr, bufnr)
+  return get_indent_pad(linenr, bufnr)
 end
 
 -- Tree-sitter can flag valid LaTeX such as \end{bmatrix}^T. Errors confined
@@ -119,52 +93,45 @@ local get_matches = ts_utils.memoize_by_buf_tick(function(bufnr)
     return false
   end
   local matches = {}
-  local mode = vim.fn.mode()
   local root = tree[1]:root()
   if has_structural_error(root) then
     return false
   end
-  for id, node in query:iter_captures(root, bufnr, 0, -1) do
+  for _, node in query:iter_captures(root, bufnr, 0, -1) do
     local range = ts_utils.node_to_lsp_range(node)
     local type = node:type()
 
     local opts = {
       type = type,
-      node = node,
-      parent = node:parent(),
       line_nr = range.start.line + 1,
       line_end_nr = range['end'].line,
-      name = query.captures[id],
-      indent = vim.fn.indent(range.start.line + 1),
     }
 
     if type == 'headline' then
-      local _, level = node:field('stars')[1]:end_()
-      opts.stars = level
-      opts.indent = opts.indent + opts.stars + 1
       matches[range.start.line + 1] = opts
     end
 
-    if type == 'listitem' then
-      local content = node:named_child(1)
-      if content then
-        local content_linenr, content_indent = content:start()
-        if content_linenr == range.start.line then
-          opts.overhang = content_indent - opts.indent
-        end
-      end
-      if not opts.overhang then
-        local bullet = node:named_child(0)
-        opts.overhang = vim.treesitter.get_node_text(bullet, bufnr):len() + 1
-      end
-
+    if type == 'listitem' or type == 'block' then
       local parent = node:parent()
       while parent and parent:type() ~= 'section' and parent:type() ~= 'listitem' do
         parent = parent:parent()
       end
-      local prev_sibling = node:prev_sibling()
-      opts.prev_sibling_linenr = prev_sibling and (prev_sibling:start() + 1)
-      opts.nesting_parent_linenr = parent and (parent:start() + 1)
+      if parent and parent:type() == 'listitem' then
+        opts.list_parent = matches[parent:start() + 1]
+      end
+    end
+
+    if type == 'listitem' then
+      -- Tree-sitter columns are byte offsets. Slice out just the marker and
+      -- its spacing so leading tabs never contribute to the marker width.
+      local content = node:named_child(1)
+      local row, col = node:start()
+      if content and content:start() == row then
+        local _, content_col = content:start()
+        opts.prefix = vim.api.nvim_buf_get_text(bufnr, row, col, row, content_col, {})[1]
+      else
+        opts.prefix = vim.treesitter.get_node_text(node:named_child(0), bufnr) .. ' '
+      end
 
       for i = range.start.line, range['end'].line - 1 do
         matches[i + 1] = opts
@@ -172,29 +139,12 @@ local get_matches = ts_utils.memoize_by_buf_tick(function(bufnr)
     end
 
     if type == 'block' then
-      opts.indent_type = 'block'
-      local parent = node:parent()
-      while parent and parent:type() ~= 'section' and parent:type() ~= 'listitem' do
-        parent = parent:parent()
-      end
-      -- We want to find the difference in indentation level between the item to be indented and the parent node.
-      -- If the item is in the block, we shouldn't change the indentation beyond how much we modify the indent of the
-      -- block header and footer. This keeps code correctly indented in `BEGIN_SRC` blocks as well as ensuring
-      -- `BEGIN_EXAMPLE` blocks don't have their indentation changed inside of them.
-      local start = (parent and parent:start() or node:start()) + 1
-      local parent_indent = get_indent_for_match(matches, start, mode, bufnr)
-
-      -- We want to align to the listitem body, not the bullet
-      if parent and parent:type() == 'listitem' then
-        local parent_linenr = parent:start() + 1
-        parent_indent = parent_indent + matches[parent_linenr].overhang
-      else
-        parent_indent = get_indent_pad(range.start.line + 1, bufnr)
-      end
-
-      local curr_header_indent = vim.fn.indent(range.start.line + 1)
-      local header_indent_diff = curr_header_indent - parent_indent
-      local new_header_indent = curr_header_indent - header_indent_diff
+      -- The header may move before we reach the first line of code.
+      local parameter = node:field('parameter')[1]
+      opts.block_ft = parameter and vim.treesitter.get_node_text(parameter, bufnr)
+      -- Store block indentation relative to the list body, whose column
+      -- will only be known after the enclosing items have been reindented.
+      local new_header_indent = opts.list_parent and 0 or get_indent_pad(opts.line_nr, bufnr)
       -- Ensure the block footer is properly aligned with the header
       matches[range.start.line + 1] = vim.tbl_deep_extend('force', opts, {
         indent = new_header_indent,
@@ -244,7 +194,6 @@ local get_matches = ts_utils.memoize_by_buf_tick(function(bufnr)
         })
       end
     elseif type == 'paragraph' or type == 'drawer' or type == 'property_drawer' or type == 'fndef' then
-      opts.indent_type = 'other'
       for i = range.start.line, range['end'].line - 1 do
         matches[i + 1] = opts
       end
@@ -254,23 +203,6 @@ local get_matches = ts_utils.memoize_by_buf_tick(function(bufnr)
   return matches
 end)
 
--- Some explanation as to the caching insanity inside of this function. The `get_matches` function
--- is memoized, but that only goes so far. When a user wants to indent a large region, say with
--- `norm! 0gg=G` every indent operation will call `get_matches` and get *new* matches. For the most
--- part, this is fine, but on occasion the cache can end up invalidated when the indent operation doesn't
--- occur fast enough. When the cache is invalidated new matches are returned and this leads to an
--- issue in which the indent calculated for the line is no longer correct as it is based on bad
--- data. This causes indents, especially for lists, to be incorrect as many indents are dependent on
--- the previous node's indentation.
---
--- By caching the matches and previous line numbers matched we can effectively check if a range was
--- requested for indentation and, if so, stop requesting new matches; then we only use the initial
--- matches while updating the previous indent amounts as we return the new indents. We invalidate
--- the cached matches when the user isn't in normal mode as it's likely they're modifying buffer
--- content which requires us to get the updated matches for the changed content.
---
--- TLDR: The caching avoids some inconsistent race conditions with getting the Treesitter matches.
-local buf_indentexpr_cache = {}
 local function indentexpr(linenr, bufnr)
   linenr = linenr or vim.v.lnum
   local mode = vim.fn.mode()
@@ -284,50 +216,30 @@ local function indentexpr(linenr, bufnr)
     return -1
   end
 
-  local indentexpr_cache = buf_indentexpr_cache[bufnr] or { prev_linenr = -1 }
-  indentexpr_cache.matches = get_matches(bufnr)
-
-  -- Treesitter failed to parse the document (due to errors or missing tree)
-  -- So we just fallback to autoindent
-  if indentexpr_cache.matches == false then
+  local matches = get_matches(bufnr)
+  if not matches then
     return -1
   end
 
-  local new_indent = get_indent_for_match(indentexpr_cache.matches, linenr, mode, bufnr)
-  local match = indentexpr_cache.matches[linenr]
+  local new_indent = get_indent_for_match(matches, linenr, mode, bufnr)
+  local match = matches[linenr]
 
-  if match then
-    -- Attempt to calculate indentation from the block filetype
-    if match.indent_type == 'block' and linenr > match.line_nr and linenr < match.line_end_nr then
-      local block_parameters = match.node:field('parameter')
-
-      if block_parameters and block_parameters[1] then
-        local block_ft = vim.treesitter.get_node_text(block_parameters[1], bufnr)
-
-        if block_ft and block_ft ~= vim.bo.filetype then
-          local curr_indentexpr = vim.filetype.get_option(block_ft, 'indentexpr') --[[@as string]]
-
-          if curr_indentexpr and curr_indentexpr ~= '' then
-            curr_indentexpr = curr_indentexpr:gsub('%(%)$', '')
-
-            local buf_shiftwidth = vim.bo.shiftwidth
-            vim.bo.shiftwidth = vim.filetype.get_option(block_ft, 'shiftwidth')
-            local ok, block_ft_indent = pcall(function()
-              return vim.fn[curr_indentexpr]()
-            end)
-            if ok then
-              new_indent = math.max(block_ft_indent, vim.fn.indent(match.line_nr))
-            end
-
-            vim.bo.shiftwidth = buf_shiftwidth
-          end
-        end
+  local block_ft = match and match.block_ft
+  if block_ft and block_ft ~= vim.bo.filetype and linenr > match.line_nr and linenr < match.line_end_nr then
+    -- Only call simple zero-argument functions. Passing a full expression
+    -- such as GetJSONIndent(v:lnum) as a function name can return a bogus 0.
+    local expr = vim.filetype.get_option(block_ft, 'indentexpr') --[[@as string]]
+    local fn = expr and expr:match('^([%w_#]+)%(%)$')
+    if fn then
+      local buf_shiftwidth = vim.bo.shiftwidth
+      vim.bo.shiftwidth = vim.filetype.get_option(block_ft, 'shiftwidth')
+      local ok, block_indent = pcall(vim.fn[fn])
+      vim.bo.shiftwidth = buf_shiftwidth
+      if ok and type(block_indent) == 'number' and block_indent >= 0 then
+        new_indent = math.max(block_indent, vim.fn.indent(match.line_nr))
       end
     end
-    match.indent = new_indent
   end
-  indentexpr_cache.prev_linenr = linenr
-  buf_indentexpr_cache[bufnr] = indentexpr_cache
   return new_indent
 end
 
