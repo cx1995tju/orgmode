@@ -1443,6 +1443,18 @@ require('orgmode').setup({
 :END:
 Mappings used in agenda view window.
 
+Agenda views open fully expanded. Use the standard Neovim fold commands
+on a category, directory, file or parent headline. In the calendar, each
+date with entries forms a fold.
+
+- =za= toggles a fold. =zc= closes it and =zo= opens it.
+- =zM= closes all folds. =zR= opens all folds.
+- =zm= and =zr= show one level less or more detail.
+
+The number in parentheses counts hidden rows. Refreshing preserves visible
+folds for unchanged branches. Changing the =/= filter opens the results.
+=<Tab>= and =<Enter>= still open the source of a folded entry.
+
 **** org_agenda_later
 :PROPERTIES:
 :CUSTOM_ID: org_agenda_later

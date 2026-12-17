@@ -4,6 +4,7 @@ local config = require('orgmode.config')
 local colors = require('orgmode.colors')
 local Calendar = require('orgmode.objects.calendar')
 local AgendaFilter = require('orgmode.agenda.filter')
+local folds = require('orgmode.agenda.folds')
 local Menu = require('orgmode.ui.menu')
 local Promise = require('orgmode.utils.promise')
 local AgendaTypes = require('orgmode.agenda.types')
@@ -14,6 +15,7 @@ local OrgHyperlink = require('orgmode.org.links.hyperlink')
 ---@field highlights table[]
 ---@field views OrgAgendaViewType[]
 ---@field filters OrgAgendaFilter
+---@field private _folds? table
 ---@field files OrgFiles
 ---@field highlighter OrgHighlighter
 ---@field links OrgLinks
@@ -75,7 +77,7 @@ end
 
 function Agenda:render()
   local line = vim.fn.line('.')
-  local bufnr = self:_open_window()
+  local bufnr, win, fold_state = self:_open_window()
   for i, view in ipairs(self.views) do
     view:render(bufnr, line)
     if #self.views > 1 and i < #self.views and #view:get_lines() > 0 then
@@ -83,6 +85,7 @@ function Agenda:render()
     end
   end
   vim.bo[bufnr].modifiable = false
+  self._folds = folds.apply(win, self.views, self.filters.value, fold_state)
 end
 
 function Agenda:agenda(opts)
@@ -226,6 +229,8 @@ end
 
 ---@private
 ---@return number buffer number
+---@return number window ID
+---@return table? fold state for a refresh
 function Agenda:_open_window()
   -- if an agenda window is already open, return it
   for _, win in ipairs(vim.api.nvim_list_wins()) do
@@ -234,10 +239,11 @@ function Agenda:_open_window()
       buf = buf,
     })
     if ft == 'orgagenda' then
+      local fold_state = folds.save(win, self._folds, self.views, self.filters.value)
       vim.bo[buf].modifiable = true
       colors.apply_highlights({}, true, buf)
       vim.api.nvim_buf_set_lines(buf, 0, -1, true, {})
-      return buf
+      return buf, win, fold_state
     end
   end
 
@@ -246,7 +252,7 @@ function Agenda:_open_window()
   vim.cmd([[setf orgagenda]])
   vim.cmd([[setlocal buftype=nofile bufhidden=wipe nobuflisted nolist noswapfile nowrap nospell]])
   config:setup_mappings('agenda', vim.api.nvim_get_current_buf())
-  return vim.fn.bufnr()
+  return vim.fn.bufnr(), vim.api.nvim_get_current_win()
 end
 
 ---@param key string

@@ -269,6 +269,7 @@ function OrgAgendaType:render(bufnr, current_line)
     }, {
       metadata = {
         agenda_day = agenda_day.day,
+        depth = 0,
       },
     }))
 
@@ -341,6 +342,7 @@ function OrgAgendaType:_build_time_grid_line(grid_line, agenda_day)
     hl_group = grid_line.hl_group or '@org.agenda.time_grid',
     metadata = {
       date = grid_line.real_date,
+      depth = 1,
     },
   })
 
@@ -513,6 +515,7 @@ function OrgAgendaType:_build_line(agenda_item, metadata)
     headline = headline,
     metadata = {
       agenda_item = agenda_item,
+      depth = 1,
       category_length = metadata.category_length,
       label_length = metadata.label_length,
     },

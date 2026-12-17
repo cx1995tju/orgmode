@@ -149,7 +149,7 @@ function OrgAgendaTodosType:render(bufnr)
     agendaView:add_line(AgendaLine:single_token({
       content = string.rep('  ', depth) .. label,
       hl_group = '@org.agenda.category',
-    }, { metadata = { filename = filename } }))
+    }, { metadata = { filename = filename, depth = depth } }))
     if roots then
       add_lines(roots, depth + 1)
     end
