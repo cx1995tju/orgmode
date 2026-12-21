@@ -46,16 +46,16 @@ end
 ---@param old_line OrgAgendaLine
 ---@param new_line OrgAgendaLine
 function OrgAgendaView:replace_line(old_line, new_line)
+  -- add_line assigns consecutive buffer rows, even in a multi-view agenda.
+  local index = old_line.line_nr - self.start_line + 1
+  if not self.lines[index] then
+    return
+  end
   new_line.line_nr = old_line.line_nr
   new_line.view = self
   new_line.highlighter = self.highlighter
-  for i, line in ipairs(self.lines) do
-    if line.line_nr == old_line.line_nr then
-      self.lines[i] = new_line
-      new_line:render()
-      return
-    end
-  end
+  self.lines[index] = new_line
+  new_line:render()
 end
 
 function OrgAgendaView:render()

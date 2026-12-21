@@ -13,13 +13,95 @@ Use =a= for the calendar, which groups entries by date. In a list,
 =vg= cycles through Category, Directory and Flat while keeping your filter
 and selected headline. A new list starts in Category.
 
-Lists show the first character of each state. Filters use the full name,
+Lists and calendars show the first character of each state. Filters use the full name,
 for example ~todo="ACTIVE"~. Tags are hidden by default. Press =vt= to show
 file and headline tags on the right, and press it again to hide them.
 Refresh and layout changes keep your choice. Opening a new view restores
 its configured default. Press =/= and enter =urgent= to match that tag,
 a file tag or a category with that name, even when tags are hidden.
 Press =<Enter>= to visit a result and =h= to see the shortcuts.
+
+* Read the calendar
+
+Use =vw=, =vm= or =vy= to scan a week, month or year. The header shows the
+actual date range. Each date appears beside its first entry. The =>=
+marker points to today. Times, categories, states and titles line up
+across the view. The state column uses =N= for NEXT, =D= for DONE and =C=
+for CANCELLED. An entry without a state leaves that column blank.
+
+#+begin_example
+Month  2026-12-21 – 2027-01-20 [Plan] [Repeats: Smart]
+December 2026
+> 12-21 Mon  08:00-09:00  Record    Work Track
+             14:00-18:00  cmu400  N Test [Due in 3d]
+  12-23 Wed  Plan         MEMO      Renew subscription
+  12-24 Thu  Due          cmu400  N Test
+January 2027
+  01-10 Sun  Plan         MEMO      Pay rent
+#+end_example
+
+=Plan= means scheduled without a time. =Plan -1d= means the task was
+scheduled for yesterday and is still open. =Due= marks a deadline. A
+deadline with a time shows the time on the left and =[Due]= after the
+title. Press =vD= to hide advance reminders like =[Due in 3d]=.
+
+Week view includes empty dates. Month and year views skip empty dates and
+group entries by month. Use =za= on a month heading or a date with multiple
+rows to toggle its fold. Use =vd= on an entry to see that day in detail.
+
+** Compare plans and recorded work
+:PROPERTIES:
+:CUSTOM_ID: calendar-modes
+:END:
+
+Open the calendar with =<Leader>oaa=. Press =va= to cycle through
+*Plan → Actual → Both → Plan*. The header shows the current mode.
+Changing dates, switching spans and refreshing keep the mode and your
+=/= filter. A new calendar starts in Plan.
+
+Use Plan to check your schedule, Actual to review recorded work, and Both
+to see how they compare. In Both, the column after the date tells you why
+each row appears.
+
+| Row    | Source                             | Visible in         |
+|--------+------------------------------------+--------------------|
+| Plan   | =SCHEDULED= date or time           | Plan and Both      |
+| Due    | =DEADLINE= date or reminder        | Plan and Both      |
+| Event  | Ordinary active timestamp =<...>=  | Plan and Both      |
+| Closed | =CLOSED= timestamp                 | Actual and Both    |
+| Clock  | =CLOCK= interval in =:LOGBOOK:=    | Actual and Both    |
+
+For example, this task was scheduled for Wednesday. Work on it crossed
+midnight on Thursday and the task was closed on Friday morning.
+
+#+begin_src org
+#+CATEGORY: Work
+,* DONE Fix DPL
+  CLOSED: <2026-02-27 Fri 09:56> SCHEDULED: <2026-02-25 Wed>
+  :LOGBOOK:
+  CLOCK: [2026-02-26 Thu 23:30]--[2026-02-27 Fri 00:20] =>  0:50
+  :END:
+#+end_src
+
+In the February month view, switch to Both to see all four rows.
+
+#+begin_example
+February 2026
+  02-25 Wed  Plan                 Work  D Fix DPL
+  02-26 Thu  Clock   23:30-24:00  Work  D Fix DPL
+  02-27 Fri  Clock   00:00-00:20  Work  D Fix DPL
+             Closed  09:56        Work  D Fix DPL
+#+end_example
+
+The =D= on every row reflects the headline's current DONE state. Only
+=CLOSED= supplies a completion date. Both =[2026-02-27 Fri 09:56]= and
+=<2026-02-27 Fri 09:56>= work after =CLOSED:=. An ordinary inactive
+timestamp in the body does not count as a completion.
+
+Each clock interval appears on the days it covers. An open clock ends at
+=now=. Press =<Enter>= on any row to visit the original headline.
+Use =h= for shortcuts or =:help orgmode-org_agenda_cycle_calendar_mode=
+for the mapping.
 
 * Try the same files in three layouts
 

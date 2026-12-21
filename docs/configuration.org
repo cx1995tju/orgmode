@@ -1404,8 +1404,9 @@ Open the agenda menu and choose which entries to show.
 
 In a list, use =/= to narrow the results and =vg= to change the layout.
 See [[#org_agenda_cycle_grouping][org_agenda_cycle_grouping]] for examples.
-Lists show the first character of each state, such as =N= for NEXT and =A=
-for ACTIVE. Use the full name in filters, for example ~todo="ACTIVE"~.
+Lists and calendars show the first character of each state, such as =N=
+for NEXT, =D= for DONE and =C= for CANCELLED. Use the full name in filters,
+for example ~todo="ACTIVE"~.
 Tags are hidden by default and remain searchable. Press =h= for help or
 =<Enter>= to visit the selected headline or file.
 
@@ -1498,6 +1499,23 @@ Go to span with for today.
 - Mapped to: =vd=
 Show agenda day view.
 
+**** org_agenda_cycle_calendar_mode
+:PROPERTIES:
+:CUSTOM_ID: org_agenda_cycle_calendar_mode
+:END:
+- Mapped to: =va=
+
+Press =va= to cycle through Plan, Actual and Both in the calendar.
+
+- Plan shows scheduled entries, deadlines and ordinary active timestamps.
+- Actual shows =CLOSED= dates and =CLOCK= intervals from =:LOGBOOK:=.
+  An open clock ends at =now=. Overnight clocks split at midnight.
+- Both combines these rows and labels them Plan, Due, Event, Closed or Clock.
+
+The state initial reflects the current headline. A DONE state alone does
+not supply a completion date. Both square and angle brackets work for
+=CLOSED=. Changing dates or spans keeps the mode. New calendars open in Plan.
+
 **** org_agenda_cycle_repeats
 :PROPERTIES:
 :CUSTOM_ID: org_agenda_cycle_repeats
@@ -1525,10 +1543,15 @@ timestamp under the same headline remains visible in every mode.
 :END:
 - Mapped to: =vD=
 
-Press =vD= in the calendar to hide advance deadline reminders such as
-=In 9 d.= under today. Press it again to show them. An entry scheduled for
-today stays visible as =Scheduled:= even if its deadline is later. Overdue
-items and deadlines on their due dates stay visible.
+When a scheduled task has a deadline reminder, the calendar puts the
+reminder after the title. The left column shows the scheduled time on the
+planned day. If the task remains open, =Plan -1d= means it was scheduled
+yesterday. For example, =Plan -1d  N Review [Due in 2d]= means the
+review was planned for yesterday and is due in two days.
+
+Press =vD= to hide advance deadline reminders under today. Press it again
+to show them. Scheduled tasks, deadlines due today and overdue items stay
+visible.
 
 The calendar header indicates when reminders are hidden. The setting lasts
 through refreshes and date changes. Opening a new calendar restores reminders.
@@ -1538,21 +1561,24 @@ through refreshes and date changes. Opening a new calendar restores reminders.
 :CUSTOM_ID: org_agenda_week_view
 :END:
 - Mapped to: =vw=
-Show agenda week view.
+Show the week, including empty dates. The =>= marker indicates today.
+Each date appears on its first row. =Plan= marks a scheduled task and
+=Due= marks a deadline. Use =vd= on a row to open its day.
 
 **** org_agenda_month_view
 :PROPERTIES:
 :CUSTOM_ID: org_agenda_month_view
 :END:
 - Mapped to: =vm=
-Show agenda month view.
+Show the date range grouped by month, skipping empty dates. Use =za=
+to fold a month or a day with multiple entries.
 
 **** org_agenda_year_view
 :PROPERTIES:
 :CUSTOM_ID: org_agenda_year_view
 :END:
 - Mapped to: =vy=
-Show agenda year view.
+Show the year with the same columns and folds as the month view.
 
 **** org_agenda_quit
 :PROPERTIES:
@@ -3242,22 +3268,23 @@ The following highlight groups are used:
 - =@org.table.delimiter= - =|= and =-= delimiters in tables - linked to =@punctuation.special=,
 - =@org.table.heading= - Table headings - linked to =@markup.heading=,
 - =@org.edit_src= - The highlight for the source content in an /Org/ buffer while it is being edited in an edit special buffer - linked to =Visual=,
-- =@org.agenda.deadline=: A item deadline in the agenda view - Parsed from =Error= (see note below)
-- =@org.agenda.deadline.upcoming=: A item upcoming deadline in the agenda view - Parsed from =WarningMsg= (see note below)
-- =@org.agenda.scheduled=: A scheduled item in the agenda view - Parsed from =DiffAdd= (see note below)
-- =@org.agenda.scheduled_past=: A item past its scheduled date in the agenda view - Parsed from =WarningMsg= (see note below)
-- =@org.agenda.time_grid=: Time grid line - Parsed from =WarningMsg= (see note below)
-- =@org.agenda.day=: Highlight for all days in Agenda view - linked to =Statement=
-- =@org.agenda.today=: Highlight for today in Agenda view - linked to =@org.bold=
-- =@org.agenda.weekend=: Highlight for weekend days in Agenda view - linked to =@org.bold=
-- =@org.agenda.weekend.today=: Highlight for today when it is a weekend day in Agenda view - linked to =@org.bold=
+- =@org.agenda.day= highlights calendar dates.
+- =@org.agenda.today= highlights today in the calendar.
+- =@org.agenda.weekend= highlights weekend dates.
+- =@org.agenda.weekend.today= highlights today on a weekend.
+- =@org.agenda.time= highlights appointment times.
+- =@org.agenda.calendar.category= highlights calendar categories.
+- =@org.agenda.scheduled= highlights scheduled labels.
+- =@org.agenda.scheduled_past= highlights missed plans.
+- =@org.agenda.deadline= highlights due and overdue labels.
+- =@org.agenda.deadline.upcoming= highlights upcoming deadline reminders.
+- =@org.agenda.time_grid= highlights time grid lines.
 - =@org.footnote=: Highlight for footnote definition - linked to =@markup.link.url=
 - =@org.footnote.reference=: Highlight for footnote reference - linked to =@markup.link.url=
 
-📝 NOTE:
-Colors used for todo keywords and agenda states (deadline, schedule ok,
-schedule warning) are parsed from the current colorscheme from several
-highlight groups (Error, WarningMsg, DiffAdd, etc.).
+Calendar colors adapt to light and dark backgrounds. Only the labels and
+reminders use planning colors. Titles keep the normal text color and TODO
+keywords keep their configured faces.
 
 **** Overriding colors
 :PROPERTIES:

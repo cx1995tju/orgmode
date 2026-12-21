@@ -57,6 +57,14 @@ To view docs in orgmode format in Neovim, run =:Org help=.
 
 Vim help docs is available at =:help orgmode.txt=
 
+*** Agenda calendar
+
+Open the calendar with =<Leader>oaa=. Press =va= to cycle from *Plan*
+(scheduled tasks, deadlines and events) to *Actual* (completion dates and
+clocked time), then *Both* to compare them. Press =va= again to return to
+Plan. See the [[file:./docs/agenda.org#calendar-modes][calendar example]] for a task that finished two days after
+its scheduled date.
+
 *** Agenda layouts
 
 Open unfinished tasks with =<Leader>oaT= or use =<Leader>oaL= to include

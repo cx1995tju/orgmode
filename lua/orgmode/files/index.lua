@@ -2,7 +2,7 @@ local utils = require('orgmode.utils')
 local config = require('orgmode.config')
 local IndexedHeadline = require('orgmode.files.indexed_headline')
 local OrgFile = require('orgmode.files.file')
-local INDEX_VERSION = 9
+local INDEX_VERSION = 10
 
 ---@class OrgIndex
 ---@field path string
@@ -451,21 +451,15 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
       goto continue
     end
 
-    local kind, timestamp, rest = line:match('^%s*(%u+):%s*(<[^>]+>)(.*)$')
-    if kind == 'DEADLINE' or kind == 'SCHEDULED' then
-      current_headline.dates[kind] = timestamp
-      -- A planning line can include both fields in either order.
-      local other = kind == 'DEADLINE' and 'SCHEDULED' or 'DEADLINE'
-      local second = rest:match('^%s+' .. other .. ':%s*(<[^>]+>)')
-      if second then
-        current_headline.dates[other] = second
+    -- Org can place all three fields on one line, in any order. CLOSED
+    -- belongs to actuals even when written with an active timestamp.
+    local first = line:match('^%s*(%u+):')
+    if first == 'SCHEDULED' or first == 'DEADLINE' or first == 'CLOSED' then
+      for kind, stamp in line:gmatch('(%u+):%s*([<%[][^>%]]+[>%]])') do
+        if kind == 'CLOSED' or kind == 'SCHEDULED' or kind == 'DEADLINE' then
+          current_headline.dates[kind] = stamp
+        end
       end
-      goto continue
-    end
-
-    local closed = line:match('^%s*CLOSED:%s*(%[[^%]]+%])')
-    if closed then
-      current_headline.dates.CLOSED = closed
       goto continue
     end
 
@@ -505,10 +499,14 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
         end
       end
     elseif in_logbook then
-      local clock_rest = line:match('^%s*CLOCK:%s*(.*)')
-      if clock_rest then
+      local start, rest = line:match('^%s*CLOCK:%s*%[([^%]]+)%](.*)')
+      if start then
+        local finish = rest:match('^%s*%-%-%s*%[([^%]]+)%]')
+        local clocks = current_headline.clocks or {}
+        table.insert(clocks, { start, finish })
+        current_headline.clocks = clocks
         current_headline.has_clocks = true
-        if not clock_rest:match('%-%-') then
+        if not finish then
           current_headline.is_clocked = true
         end
       end

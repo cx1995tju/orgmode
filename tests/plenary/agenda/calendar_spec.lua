@@ -68,6 +68,150 @@ describe('Agenda calendar shortcuts', function()
       end
     end)
 
+    it('aligns calendar titles with short states and optional priorities using ' .. source, function()
+      local today = Date.today()
+      helpers.create_agenda_files({
+        {
+          filename = 'status.org',
+          content = {
+            '* CANCELLED Cancelled task', today:format('<%Y-%m-%d %a 08:00>'),
+            '* DONE Finished task', today:format('<%Y-%m-%d %a 09:00>'),
+            '* NEXT [#A] Next task', today:format('<%Y-%m-%d %a 10:00>'),
+            '* Meeting', today:format('<%Y-%m-%d %a 11:00>'),
+          },
+        },
+      }, {
+        org_todo_keywords = { 'NEXT', '|', 'DONE', 'CANCELLED' },
+        org_agenda_use_time_grid = false,
+      })
+      orgmode.files:load():wait()
+      local function check()
+        orgmode.agenda:agenda({ span = 'day', from = today }):wait()
+        assert.are.same({
+          '  08:00  C      Cancelled task',
+          '  09:00  D      Finished task',
+          '  10:00  N [#A] Next task',
+          '  11:00         Meeting',
+        }, vim.api.nvim_buf_get_lines(0, 2, -1, false))
+        local view = orgmode.agenda.views[1]
+        assert.are.equal('CANCELLED', (view:get_line(3).headline:get_todo()))
+        assert.are.equal('DONE', (view:get_line(4).headline:get_todo()))
+        view:rerender_agenda_line(view:get_line(3), view:get_line(4).headline)
+        assert.are.equal('  08:00  D      Finished task', vim.fn.getline(3))
+        view:rerender_agenda_line(view:get_line(5), view:get_line(6).headline)
+        assert.are.equal('  08:00  D Finished task', vim.fn.getline(3))
+        assert.are.equal('  11:00    Meeting', vim.fn.getline(6))
+        view:rerender_agenda_line(view:get_line(4), view:get_line(6).headline)
+        assert.are.equal('  08:00  Meeting', vim.fn.getline(3))
+        assert.are.equal('  11:00  Meeting', vim.fn.getline(6))
+      end
+      if source == 'index' then
+        check()
+      else
+        helpers.with_var(orgmode.files, 'index', nil, check)
+      end
+    end)
+
+    it('keeps reminders out of the time column for scheduled appointments using ' .. source, function()
+      local today = Date.today()
+      local function at(time)
+        return today:format('<%Y-%m-%d %a ') .. time .. '>'
+      end
+      local function deadline(days)
+        return 'DEADLINE: ' .. today:add({ day = days }):to_wrapped_string(true)
+      end
+      helpers.create_agenda_files({
+        {
+          filename = 'record.org',
+          content = { '#+CATEGORY: 01-Record', '* Work Track', at('08:00-09:00') },
+        },
+        {
+          filename = 'cmu.org',
+          content = {
+            '#+CATEGORY: cmu400',
+            '* NEXT eth<->cx 测试',
+            'SCHEDULED: ' .. at('12:00-13:00') .. ' ' .. deadline(3),
+            '* NEXT Review',
+            deadline(0) .. ' SCHEDULED: ' .. at('13:00'),
+            '* NEXT Report',
+            deadline(-2) .. ' SCHEDULED: ' .. at('13:30'),
+            '* NEXT RoCEv2 理解',
+            at('14:00-18:00'),
+          },
+        },
+      }, { org_agenda_span = 'day', org_agenda_use_time_grid = false, org_todo_keywords = { 'NEXT', '|', 'DONE' } })
+      orgmode.files:load():wait()
+      local function check()
+        orgmode.agenda:open_by_key('a'):wait()
+        local scheduled = '  12:00-13:00  cmu400     N eth<->cx 测试'
+        local function check_rows(reminder)
+          assert.are.same({
+            '  08:00-09:00  01-Record    Work Track',
+            scheduled .. reminder,
+            '  13:00        cmu400     N Review [Due today]',
+            '  13:30        cmu400     N Report [Overdue 2d]',
+            '  14:00-18:00  cmu400     N RoCEv2 理解',
+          }, vim.api.nvim_buf_get_lines(0, 2, -1, false))
+        end
+        check_rows(' [Due in 3d]')
+        vim.cmd('normal vD')
+        check_rows('')
+        vim.cmd('normal vD')
+        check_rows(' [Due in 3d]')
+      end
+      if source == 'index' then
+        check()
+      else
+        helpers.with_var(orgmode.files, 'index', nil, check)
+      end
+    end)
+
+    it('separates missed plans from deadline reminders using ' .. source, function()
+      local today = Date.today()
+      local function plan(days)
+        return today:subtract({ day = days }):format('SCHEDULED: <%Y-%m-%d %a 14:00-18:00>')
+      end
+      local function due(days)
+        return 'DEADLINE: ' .. today:add({ day = days }):to_wrapped_string(true)
+      end
+      helpers.create_agenda_files({
+        {
+          filename = 'plans.org',
+          content = {
+            '* NEXT 测试', plan(1) .. ' ' .. due(2),
+            '* NEXT Review', due(0) .. ' ' .. plan(3),
+            '* NEXT Report', plan(4) .. ' ' .. due(-1),
+            '* NEXT Call', today:format('DEADLINE: <%Y-%m-%d %a 16:00> ') .. plan(2),
+          },
+        },
+      }, { org_agenda_span = 'day', org_agenda_use_time_grid = false, org_todo_keywords = { 'NEXT', '|', 'DONE' } })
+      orgmode.files:load():wait()
+      local function check()
+        orgmode.agenda:open_by_key('a'):wait()
+        local function check_rows(reminder)
+          local rows = vim.api.nvim_buf_get_lines(0, 2, -1, false)
+          assert.are.equal('  16:00     N Call [Due today · Plan -2d]', rows[1])
+          table.sort(rows)
+          assert.are.same({
+            '  16:00     N Call [Due today · Plan -2d]',
+            '  Plan -1d  N 测试' .. reminder,
+            '  Plan -3d  N Review [Due today]',
+            '  Plan -4d  N Report [Overdue 1d]',
+          }, rows)
+        end
+        check_rows(' [Due in 2d]')
+        vim.cmd('normal vD')
+        check_rows('')
+        vim.cmd('normal vD')
+        check_rows(' [Due in 2d]')
+      end
+      if source == 'index' then
+        check()
+      else
+        helpers.with_var(orgmode.files, 'index', nil, check)
+      end
+    end)
+
     it('toggles only advance deadline reminders using ' .. source, function()
       local today = Date.today()
       local scheduled = 'SCHEDULED: ' .. today:to_wrapped_string(true)
@@ -91,8 +235,10 @@ describe('Agenda calendar shortcuts', function()
         agenda:open_by_key('a'):wait()
         local visible = calendar_labels()
         assert.are.equal('In 1 d.:', visible[1].Upcoming)
-        assert.are.equal('In 1 d., Scheduled:', visible[1]['Scheduled first'])
-        assert.are.equal('In 1 d., Scheduled:', visible[1]['Deadline first'])
+        assert.are.equal('Scheduled:', visible[1]['Scheduled first'])
+        assert.are.equal('Scheduled:', visible[1]['Deadline first'])
+        assert.is_true(vim.fn.search('Scheduled first \\[Due in 1d\\]$', 'nw') > 0)
+        assert.is_true(vim.fn.search('Deadline first \\[Due in 1d\\]$', 'nw') > 0)
 
         vim.cmd('normal vD')
         local hidden = calendar_labels()
@@ -123,6 +269,100 @@ describe('Agenda calendar shortcuts', function()
     end)
   end
 
+  it('aligns overview rows across dates and keeps month and day folds through New Year', function()
+    local from = Date.from_string('2026-12-21 Mon')
+    local paths = helpers.create_agenda_files({
+      {
+        filename = 'record.org',
+        content = { '#+CATEGORY: Record', '* Work Track', '<2026-12-21 Mon 08:00-09:00>' },
+      },
+      {
+        filename = 'cmu.org',
+        content = {
+          '#+CATEGORY: cmu400',
+          '* NEXT 测试',
+          'SCHEDULED: <2026-12-21 Mon 14:00-18:00> DEADLINE: <2026-12-24 Thu>',
+          '* NEXT Review',
+          'DEADLINE: <2027-01-14 Thu 16:00>',
+        },
+      },
+      {
+        filename = 'finance.org',
+        content = {
+          '#+CATEGORY: 财务管理',
+          '* 每周记账', 'SCHEDULED: <2026-12-26 Sat>',
+          '* 房租', '<2027-01-10 Sun>',
+        },
+      },
+    }, { org_agenda_use_time_grid = false, org_todo_keywords = { 'NEXT', '|', 'DONE' } })
+    orgmode.files:load():wait()
+    helpers.with_var(Date, 'now', function()
+      return from
+    end, function()
+      local agenda = orgmode.agenda
+      local expected = {
+        'December 2026',
+        '> 12-21 Mon  08:00-09:00  Record      Work Track',
+        '             14:00-18:00  cmu400    N 测试 [Due in 3d]',
+        '  12-24 Thu  Due          cmu400    N 测试',
+        '  12-26 Sat  Plan         财务管理    每周记账',
+        'January 2027',
+        '  01-10 Sun               财务管理    房租',
+        '  01-14 Thu  16:00        cmu400    N Review [Due]',
+      }
+      for _, span in ipairs({ 'month', 'year' }) do
+        agenda:agenda({ span = span, from = from }):wait()
+        local header = span == 'month' and 'Month  2026-12-21 – 2027-01-20' or 'Year  2026-12-21 – 2027-12-20'
+        assert.are.equal(header .. ' [Plan] [Repeats: Smart]', vim.fn.getline(1))
+        assert.are.same(expected, vim.api.nvim_buf_get_lines(0, 1, -1, false))
+        vim.cmd('normal! 3Gza')
+        assert.are.equal(4, vim.fn.foldclosedend(3))
+        vim.cmd('normal! zR2Gza')
+        assert.are.equal(6, vim.fn.foldclosedend(2))
+        vim.cmd('normal! zR8G')
+        local filename, line = agenda:_get_jump_target()
+        assert.are.equal(vim.uv.fs_realpath(paths['finance.org']), vim.uv.fs_realpath(filename))
+        assert.are.equal(4, line)
+        agenda:render()
+        assert.are.equal(8, vim.fn.line('.'))
+        vim.cmd('normal vd')
+        assert.matches('10 January 2027', vim.fn.getline(2))
+      end
+      agenda:agenda({ span = 'week', from = from }):wait()
+      assert.are.same({
+        expected[2], expected[3], '  12-22 Tue', '  12-23 Wed', expected[4], '  12-25 Fri', expected[5], '  12-27 Sun',
+      }, vim.api.nvim_buf_get_lines(0, 1, -1, false))
+      local view = agenda.views[1]
+      view:rerender_agenda_line(view:get_line(3), view:get_line(3).headline)
+      assert.are.equal(expected[3], vim.fn.getline(3))
+      assert.are.equal(expected[4], vim.fn.getline(6))
+
+      -- A deadline must not recolor the date, title or TODO state.
+      local function highlight_at(row, text)
+        local line = view:get_line(row):compile()
+        local col = assert(line.content:find(text, 1, true))
+        local groups = {}
+        for _, hl in ipairs(line.highlights) do
+          if hl.range.start_col <= col and (hl.range.end_col < 0 or col < hl.range.end_col) then
+            table.insert(groups, hl.hlgroup)
+          end
+        end
+        return groups
+      end
+      assert.are.same({ '@org.agenda.today' }, highlight_at(2, '12-21'))
+      assert.are.same({ '@org.agenda.time' }, highlight_at(3, '14:00'))
+      assert.are.same({ '@org.agenda.calendar.category' }, highlight_at(3, 'cmu400'))
+      assert.are.same({}, highlight_at(3, '测试'))
+      assert.are.same({ '@org.agenda.deadline.upcoming' }, highlight_at(3, '[Due in 3d]'))
+      assert.are.same({ '@org.agenda.day' }, highlight_at(6, '12-24'))
+      assert.are.same({ '@org.agenda.deadline' }, highlight_at(6, 'Due'))
+      assert.are.same({}, highlight_at(6, '测试'))
+      assert.are.same({ '@org.agenda.weekend' }, highlight_at(8, '12-26'))
+      assert.are.same({ '@org.agenda.scheduled' }, highlight_at(8, 'Plan'))
+      assert.are.same({}, highlight_at(8, '每周记账'))
+    end)
+  end)
+
   it('aligns categories by display width and puts grid times in the left column', function()
     local day = Date.today():add({ day = 1 })
     helpers.create_agenda_files({
@@ -149,6 +389,7 @@ describe('Agenda calendar shortcuts', function()
         vim.cmd('normal ' .. shortcut)
         assert.are.equal('orghelp', vim.bo.filetype)
         assert.is_true(vim.fn.search('vr.*Smart.*All.*None', 'nw') > 0)
+        assert.is_true(vim.fn.search('va.*Plan.*Actual.*Both', 'nw') > 0)
         assert.is_true(vim.fn.search('vD.*deadline', 'nw') > 0)
         assert.is_true(vim.fn.search('vt.*Show / hide tags', 'nw') > 0)
         assert.is_true(vim.fn.search('Category.*relative path', 'nw') > 0)

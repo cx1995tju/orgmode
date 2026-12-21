@@ -78,6 +78,7 @@
 ---@field org_agenda_day_view? OrgMappingValue Default: 'vd'
 ---@field org_agenda_toggle_deadline_warnings? OrgMappingValue Default: 'vD'
 ---@field org_agenda_cycle_repeats? OrgMappingValue Default: 'vr'
+---@field org_agenda_cycle_calendar_mode? OrgMappingValue Default: 'va'
 ---@field org_agenda_week_view? OrgMappingValue Default: 'vw'
 ---@field org_agenda_month_view? OrgMappingValue Default: 'vm'
 ---@field org_agenda_year_view? OrgMappingValue Default: 'vy'

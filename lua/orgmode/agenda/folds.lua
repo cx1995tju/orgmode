@@ -24,6 +24,10 @@ local function build(bufnr, views)
           -- The branch may change between ├─ and └─ as siblings come and go.
           local prefix = line.metadata.prefix
           local label = prefix and text[row]:sub(#prefix + 2) or text[row]
+          -- In a calendar overview the first task shares the date's fold row.
+          if line.metadata.agenda_day then
+            label = line.metadata.agenda_day:format('%Y-%m-%d')
+          end
           local path = paths[depth] .. '\n' .. label
           seen[path] = (seen[path] or 0) + 1
           paths[depth + 1] = path .. '\n' .. seen[path]

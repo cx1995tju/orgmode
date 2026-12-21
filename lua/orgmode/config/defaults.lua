@@ -144,6 +144,7 @@ local DefaultConfig = {
       org_agenda_day_view = 'vd',
       org_agenda_toggle_deadline_warnings = 'vD',
       org_agenda_cycle_repeats = 'vr',
+      org_agenda_cycle_calendar_mode = 'va',
       org_agenda_week_view = 'vw',
       org_agenda_month_view = 'vm',
       org_agenda_year_view = 'vy',

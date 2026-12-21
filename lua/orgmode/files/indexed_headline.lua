@@ -207,11 +207,23 @@ function IndexedHeadline:get_closed_date()
   if not raw then
     return nil
   end
-  local datestr = raw:match('^%[(.*)%]$')
+  local datestr = raw:match('^%[(.*)%]$') or raw:match('^<(.*)>$')
   if not datestr then
     return nil
   end
   return Date.from_string(datestr)
+end
+
+function IndexedHeadline:get_clock_entries()
+  local entries = {}
+  for _, clock in ipairs(self._data.clocks or {}) do
+    local start = Date.from_string(clock[1])
+    local finish = clock[2] and Date.from_string(clock[2])
+    if start and (not clock[2] or finish) then
+      table.insert(entries, { start_time = start, end_time = finish })
+    end
+  end
+  return entries
 end
 
 ---@return OrgDate[]

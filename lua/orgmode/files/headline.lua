@@ -192,6 +192,11 @@ function Headline:get_closed_date()
   return vim.tbl_get(dates, 'CLOSED', 1)
 end
 
+function Headline:get_clock_entries()
+  local logbook = self:get_logbook()
+  return logbook and logbook.items or {}
+end
+
 function Headline:get_priority_sort_value()
   local priority = self:get_priority()
   local prio_range = config:get_priority_range()

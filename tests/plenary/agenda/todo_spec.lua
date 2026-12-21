@@ -87,7 +87,7 @@ describe('Agenda dispatcher', function()
         for _, line in ipairs(calendar) do
           if line.headline then
             table.insert(dated_titles, (line.headline:get_title()))
-            assert.matches('NEXT Other$', line:compile().content)
+            assert.matches('N Other$', line:compile().content)
           end
         end
         assert.are.same({ 'Other' }, dated_titles)

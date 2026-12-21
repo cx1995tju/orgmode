@@ -133,7 +133,7 @@ describe('Agenda item', function()
       assert.is.same(hl_map.TODO, agenda_item:get_todo_hlgroup())
       assert.is.same(hl_map.ok, agenda_item:get_hlgroup())
       assert.is.Nil(agenda_item:get_priority_hlgroup())
-      assert.are.same(today:format_time() .. ' ┄┄┄┄┄ Scheduled:', agenda_item.label)
+      assert.are.same(today:format_time() .. ' ┄┄┄┄┄', agenda_item.label)
 
       -- Past undone
       headline = generate(string.format('SCHEDULED: <%s>', today:subtract({ day = 7 }):to_string()))
@@ -142,7 +142,7 @@ describe('Agenda item', function()
       assert.is.same(hl_map.TODO, agenda_item:get_todo_hlgroup())
       assert.is.same(hl_map.warning, agenda_item:get_hlgroup())
       assert.is.Nil(agenda_item:get_priority_hlgroup())
-      assert.are.same('Sched. 7x:', agenda_item.label)
+      assert.are.same('Plan -7d', agenda_item.label)
 
       -- Past done ignored
       headline = generate(string.format('SCHEDULED: <%s>', today:subtract({ day = 7 }):to_string()), 'DONE')
@@ -163,7 +163,7 @@ describe('Agenda item', function()
       assert.is.same(hl_map.TODO, agenda_item:get_todo_hlgroup())
       assert.is.same(hl_map.warning, agenda_item:get_hlgroup())
       assert.is.Nil(agenda_item:get_priority_hlgroup())
-      assert.are.same('Sched. 2x:', agenda_item.label)
+      assert.are.same('Plan -2d', agenda_item.label)
 
       -- Undone adjusted for today or past shown
       headline = generate(string.format('SCHEDULED: <%s -2d>', today:subtract({ day = 4 }):to_string()))
@@ -172,7 +172,7 @@ describe('Agenda item', function()
       assert.is.same(hl_map.TODO, agenda_item:get_todo_hlgroup())
       assert.is.same(hl_map.warning, agenda_item:get_hlgroup())
       assert.is.Nil(agenda_item:get_priority_hlgroup())
-      assert.are.same('Sched. 4x:', agenda_item.label)
+      assert.are.same('Plan -4d', agenda_item.label)
 
       -- Done adjusted for today ignored
       headline = generate(string.format('SCHEDULED: <%s -2d>', today:subtract({ day = 2 }):to_string()), 'DONE')
@@ -190,7 +190,7 @@ describe('Agenda item', function()
       assert.is.same(hl_map.DONE, agenda_item:get_todo_hlgroup())
       assert.is.same(hl_map.ok, agenda_item:get_hlgroup())
       assert.is.Nil(agenda_item:get_priority_hlgroup())
-      assert.are.same(today:format_time() .. ' ┄┄┄┄┄ Scheduled:', agenda_item.label)
+      assert.are.same(today:format_time() .. ' ┄┄┄┄┄', agenda_item.label)
 
       -- Deadline done shown by default
       local headline_deadline = generate(string.format('DEADLINE: <%s>', today:to_string()), 'DONE')
@@ -227,7 +227,7 @@ describe('Agenda item', function()
       assert.is.same(hl_map.DONE, agenda_item:get_todo_hlgroup())
       assert.is.same(hl_map.ok, agenda_item:get_hlgroup())
       assert.is.Nil(agenda_item:get_priority_hlgroup())
-      assert.are.same(today:format_time() .. ' ┄┄┄┄┄ Scheduled:', agenda_item.label)
+      assert.are.same(today:format_time() .. ' ┄┄┄┄┄', agenda_item.label)
 
       -- Deadline done shown by default
       local headline_deadline = generate(string.format('DEADLINE: <%s>', today:to_string()), 'DONE')
@@ -245,7 +245,7 @@ describe('Agenda item', function()
       assert.is.same(hl_map.DONE, agenda_item:get_todo_hlgroup())
       assert.is.same(hl_map.ok, agenda_item:get_hlgroup())
       assert.is.Nil(agenda_item:get_priority_hlgroup())
-      assert.are.same(today:format_time() .. ' ┄┄┄┄┄ Scheduled:', agenda_item.label)
+      assert.are.same(today:format_time() .. ' ┄┄┄┄┄', agenda_item.label)
 
       -- Deadline done hidden
       agenda_item_deadline = AgendaItem:new(headline_deadline:get_all_dates()[1], headline_deadline, today)
@@ -354,7 +354,7 @@ describe('Agenda item', function()
       assert.is.same(hl_map.TODO, agenda_item:get_todo_hlgroup())
       assert.is.same(hl_map.ok, agenda_item:get_hlgroup())
       assert.is.Nil(agenda_item:get_priority_hlgroup())
-      assert.are.same(future_day:format_time() .. ' ┄┄┄┄┄ Scheduled:', agenda_item.label)
+      assert.are.same(future_day:format_time() .. ' ┄┄┄┄┄', agenda_item.label)
 
       -- Valid for same day, shows as yellow if it's past
       local past_day = Date.now():subtract({ day = 3 })
@@ -364,7 +364,7 @@ describe('Agenda item', function()
       assert.is.same(hl_map.TODO, agenda_item:get_todo_hlgroup())
       assert.is.same(hl_map.warning, agenda_item:get_hlgroup())
       assert.is.Nil(agenda_item:get_priority_hlgroup())
-      assert.are.same(past_day:format_time() .. ' ┄┄┄┄┄ Scheduled:', agenda_item.label)
+      assert.are.same(past_day:format_time() .. ' ┄┄┄┄┄', agenda_item.label)
 
       -- Invalid for any other day
       headline = generate(string.format('SCHEDULED: <%s>', future_day:add({ day = 1 }):to_string()))
@@ -386,12 +386,12 @@ describe('Agenda item', function()
 
     local headline = generate(string.format('SCHEDULED: <%s>', day_with_end_time:to_string()))
     local agenda_item = AgendaItem:new(headline:get_all_dates()[1], headline, day_with_end_time)
-    assert.are.same('10:00-11:00 Scheduled:', agenda_item.label)
+    assert.are.same('10:00-11:00', agenda_item.label)
 
     local day_with_only_time = Date.now():set({ hour = 10, min = 0 })
     headline = generate(string.format('SCHEDULED: <%s>', day_with_only_time:to_string()))
     agenda_item = AgendaItem:new(headline:get_all_dates()[1], headline, day_with_only_time)
-    assert.are.same('10:00 ┄┄┄┄┄ Scheduled:', agenda_item.label)
+    assert.are.same('10:00 ┄┄┄┄┄', agenda_item.label)
   end)
 
   it('should properly read same day date ranges and time ranges', function()
@@ -433,7 +433,7 @@ describe('Agenda item', function()
     assert.is.same(hl_map.DONE, agenda_item:get_todo_hlgroup())
     assert.is.same(hl_map.ok, agenda_item:get_hlgroup())
     assert.is.Nil(agenda_item:get_priority_hlgroup())
-    assert.are.same(future_day:format_time() .. ' ┄┄┄┄┄ Scheduled:', agenda_item.label)
+    assert.are.same(future_day:format_time() .. ' ┄┄┄┄┄', agenda_item.label)
 
     -- Deadline done shown by default
     local headline_deadline = generate(string.format('DEADLINE: <%s>', future_day:to_string()), 'DONE')
@@ -470,7 +470,7 @@ describe('Agenda item', function()
     assert.is.same(hl_map.DONE, agenda_item:get_todo_hlgroup())
     assert.is.same(hl_map.ok, agenda_item:get_hlgroup())
     assert.is.Nil(agenda_item:get_priority_hlgroup())
-    assert.are.same(past_day:format_time() .. ' ┄┄┄┄┄ Scheduled:', agenda_item.label)
+    assert.are.same(past_day:format_time() .. ' ┄┄┄┄┄', agenda_item.label)
 
     -- Deadline done shown by default
     local headline_deadline = generate(string.format('DEADLINE: <%s>', past_day:to_string()), 'DONE')
@@ -488,7 +488,7 @@ describe('Agenda item', function()
     assert.is.same(hl_map.DONE, agenda_item:get_todo_hlgroup())
     assert.is.same(hl_map.ok, agenda_item:get_hlgroup())
     assert.is.Nil(agenda_item:get_priority_hlgroup())
-    assert.are.same(past_day:format_time() .. ' ┄┄┄┄┄ Scheduled:', agenda_item.label)
+    assert.are.same(past_day:format_time() .. ' ┄┄┄┄┄', agenda_item.label)
 
     -- Deadline done hidden
     agenda_item_deadline = AgendaItem:new(headline_deadline:get_all_dates()[1], headline_deadline, past_day)

@@ -315,6 +315,10 @@ function Agenda:cycle_repeats()
   return self:_call_view_and_render('cycle_repeats')
 end
 
+function Agenda:cycle_calendar_mode()
+  return self:_call_view_and_render('cycle_calendar_mode')
+end
+
 function Agenda:open_day(day)
   return self:open_view('agenda', {
     span = 'day',
@@ -357,7 +361,7 @@ function Agenda:change_todo_state()
   local _, _, view = self:_get_headline()
   return self:_remote_edit({
     action = 'org_mappings.todo_next_state',
-    redo = view and view.group_by_parent,
+    redo = view and (view.group_by_parent or (view.calendar_mode and view.calendar_mode ~= 'Plan')),
     update_in_place = true,
   })
 end

@@ -3,6 +3,7 @@ local Files = require('orgmode.files')
 local config = require('orgmode.config')
 local AgendaFilter = require('orgmode.agenda.filter')
 local AgendaItem = require('orgmode.agenda.agenda_item')
+local Actual = require('orgmode.agenda.actual')
 local AgendaView = require('orgmode.agenda.view.init')
 local AgendaLine = require('orgmode.agenda.view.line')
 local AgendaLineToken = require('orgmode.agenda.view.token')
@@ -13,9 +14,12 @@ local Promise = require('orgmode.utils.promise')
 
 ---@class OrgAgendaDay
 ---@field day OrgDate
+---@field date_text? string
 ---@field agenda_items OrgAgendaItem[]
 ---@field category_length number
 ---@field label_length number
+---@field todo_length number
+---@field priority_length number
 ---@field category? string Shared category displayed in the date heading
 
 ---@class OrgAgendaTypeOpts
@@ -53,6 +57,7 @@ local Promise = require('orgmode.utils.promise')
 ---@field header? string
 ---@field show_clock_report? boolean
 ---@field hide_deadline_warnings boolean
+---@field calendar_mode 'Plan'|'Actual'|'Both'
 ---@field repeat_mode 'Smart'|'All'|'None'
 ---@field clock_report? OrgClockReport
 ---@field clock_report_view? OrgAgendaView
@@ -63,6 +68,10 @@ local Promise = require('orgmode.utils.promise')
 ---@field private _grid_times { hour: number, min: number }[]
 local OrgAgendaType = {}
 OrgAgendaType.__index = OrgAgendaType
+
+local function is_overview(span)
+  return span == 'week' or span == 'month' or span == 'year'
+end
 
 ---@param opts OrgAgendaTypeOpts
 function OrgAgendaType:new(opts)
@@ -80,6 +89,7 @@ function OrgAgendaType:new(opts)
     clock_report = nil,
     show_clock_report = opts.show_clock_report or false,
     hide_deadline_warnings = false,
+    calendar_mode = 'Plan',
     repeat_mode = 'Smart',
     start_on_weekday = utils.if_nil(opts.start_on_weekday, config.org_agenda_start_on_weekday),
     start_day = utils.if_nil(opts.start_day, config.org_agenda_start_day),
@@ -150,7 +160,7 @@ function OrgAgendaType:change_span(span)
     local agenda_line = self:get_line(vim.fn.line('.'))
     local metadata = agenda_line and agenda_line.metadata or {}
     ---@type OrgDate
-    local cursor_date = metadata.agenda_day or (metadata.agenda_item and metadata.agenda_item.date)
+    local cursor_date = metadata.agenda_day or metadata.date or (metadata.agenda_item and metadata.agenda_item.date)
     if cursor_date and type(span) == 'string' then
       from = cursor_date:start_of(span)
     end
@@ -215,10 +225,16 @@ function OrgAgendaType:_get_jump_to_date(line)
 
   ---@type OrgDate
   local agenda_line_date = agenda_line.metadata.agenda_day
+    or agenda_line.metadata.date
     or (agenda_line.metadata.agenda_item and agenda_line.metadata.agenda_item.date)
 
   if not agenda_line_date then
     return self.from
+  end
+
+  -- A rolling month or year can include dates from the next month or year.
+  if agenda_line_date >= self.from and agenda_line_date < self.to then
+    return agenda_line_date
   end
 
   if self.span == 'week' then
@@ -241,6 +257,103 @@ function OrgAgendaType:_get_jump_to_date(line)
   return self.from
 end
 
+local function day_highlight(day)
+  if day:is_today() then
+    return day:is_weekend() and '@org.agenda.weekend.today' or '@org.agenda.today'
+  end
+  return day:is_weekend() and '@org.agenda.weekend' or '@org.agenda.day'
+end
+
+-- Keep dates, times and categories in the same columns throughout the overview.
+local function overview_columns(days)
+  local columns = { date = 0, label = 0, category = 0, todo = 0, priority = 0 }
+  for _, day in ipairs(days) do
+    local marker = day.day:is_today() and '> ' or '  '
+    day.date_text = marker .. day.day:format('%m-%d %a')
+    columns.date = math.max(columns.date, vim.api.nvim_strwidth(day.date_text))
+    columns.label = math.max(columns.label, day.label_length)
+    columns.category = math.max(columns.category, day.category_length)
+    columns.todo = math.max(columns.todo, day.todo_length)
+    columns.priority = math.max(columns.priority, day.priority_length)
+  end
+  return columns
+end
+
+---@private
+---@param view OrgAgendaView
+---@param days OrgAgendaDay[]
+function OrgAgendaType:_render_overview(view, days)
+  local columns = overview_columns(days)
+  local by_month = self.span ~= 'week'
+  local month_start
+  for _, day in ipairs(days) do
+    local date = day.day
+    if #day.agenda_items == 0 then
+      if not by_month then
+        view:add_line(AgendaLine:single_token({
+          content = day.date_text,
+          hl_group = day_highlight(date),
+        }, { metadata = { agenda_day = date, depth = 0 } }))
+      end
+    else
+      if by_month and (not month_start or month_start.month ~= date.month or month_start.year ~= date.year) then
+        month_start = date
+        view:add_line(AgendaLine:single_token({
+          content = date:format('%B %Y'),
+          hl_group = '@org.bold',
+        }, { metadata = { depth = 0, date = date } }))
+      end
+      for i, item in ipairs(day.agenda_items) do
+        local first = i == 1
+        local metadata = {
+          depth = (by_month and 1 or 0) + (first and 0 or 1),
+          agenda_day = first and date or nil,
+          date_column = {
+            content = utils.pad_right(first and day.date_text or '', columns.date + 1),
+            hl_group = first and day_highlight(date) or nil,
+            trim_for_hl = true,
+          },
+          label_length = columns.label,
+          category_length = columns.category,
+          todo_length = columns.todo,
+          priority_length = columns.priority,
+        }
+        if item.index then
+          view:add_line(self:_build_line(item, metadata))
+        else
+          view:add_line(self:_build_time_grid_line(item, metadata))
+        end
+      end
+    end
+  end
+end
+
+---@private
+---@param view OrgAgendaView
+---@param days OrgAgendaDay[]
+function OrgAgendaType:_render_days(view, days)
+  for _, day in ipairs(days) do
+    local day_line = AgendaLine:single_token({
+      content = day.day:format('%A %d %B %Y'),
+      hl_group = day_highlight(day.day),
+    }, { metadata = { agenda_day = day.day, depth = 0 } })
+    if day.category then
+      day_line:add_token(AgendaLineToken:new({
+        content = ' ·  ' .. day.category,
+        hl_group = '@org.agenda.calendar.category',
+      }))
+    end
+    view:add_line(day_line)
+    for _, item in ipairs(day.agenda_items) do
+      if item.index then
+        view:add_line(self:_build_line(item, day))
+      else
+        view:add_line(self:_build_time_grid_line(item))
+      end
+    end
+  end
+end
+
 ---@param bufnr? number
 ---@param current_line? number
 function OrgAgendaType:render(bufnr, current_line)
@@ -256,50 +369,20 @@ function OrgAgendaType:render(bufnr, current_line)
   local agenda_days = self:_get_agenda_days()
 
   local agendaView = AgendaView:new({ bufnr = self.bufnr, highlighter = self.highlighter })
+  local title = self:_get_title() .. ' [' .. self.calendar_mode .. ']'
+  if self.calendar_mode ~= 'Actual' then
+    title = title .. ' [Repeats: ' .. self.repeat_mode .. ']'
+      .. (self.hide_deadline_warnings and ' [Deadline warnings hidden]' or '')
+  end
   agendaView:add_line(AgendaLine:single_token({
-    content = self:_get_title()
-      .. ' [Repeats: ' .. self.repeat_mode .. ']'
-      .. (self.hide_deadline_warnings and ' [Deadline warnings hidden]' or ''),
+    content = title,
     hl_group = '@org.agenda.header',
   }))
 
-  for _, agenda_day in ipairs(agenda_days) do
-    -- Skip empty days in year/month views
-    if (self.span == 'year' or self.span == 'month') and #agenda_day.agenda_items == 0 then
-      goto continue
-    end
-    local is_today = agenda_day.day:is_today()
-    local is_weekend = agenda_day.day:is_weekend()
-    local add_highlight = is_today or is_weekend
-
-    local day_line = AgendaLine:single_token({
-      content = self:_format_day(agenda_day.day),
-      hl_group = add_highlight
-          and ((is_today and is_weekend) and '@org.agenda.weekend.today' or (is_today and '@org.agenda.today') or '@org.agenda.weekend')
-        or nil,
-    }, {
-      metadata = {
-        agenda_day = agenda_day.day,
-        depth = 0,
-      },
-    })
-    if agenda_day.category then
-      day_line:add_token(AgendaLineToken:new({
-        content = ' ·  ' .. agenda_day.category,
-        hl_group = '@org.agenda.calendar.category',
-      }))
-    end
-    agendaView:add_line(day_line)
-
-    for _, agenda_item in ipairs(agenda_day.agenda_items) do
-      -- If there is an index value, this is an AgendaItem instance
-      if agenda_item.index then
-        agendaView:add_line(self:_build_line(agenda_item, agenda_day))
-      else
-        agendaView:add_line(self:_build_time_grid_line(agenda_item))
-      end
-    end
-    ::continue::
+  if is_overview(self.span) then
+    self:_render_overview(agendaView, agenda_days)
+  else
+    self:_render_days(agendaView, agenda_days)
   end
 
   if self.show_clock_report then
@@ -353,22 +436,29 @@ function OrgAgendaType:render(bufnr, current_line)
 end
 
 ---@param grid_line { real_date: OrgDate, is_same_day: boolean, is_now: boolean, is_placeholder?: boolean, hl_group?: string }
+---@param metadata? table
 ---@return OrgAgendaLine
-function OrgAgendaType:_build_time_grid_line(grid_line)
-  local line = AgendaLine:new({
-    hl_group = grid_line.hl_group or '@org.agenda.time_grid',
-    metadata = {
-      date = grid_line.real_date,
-      depth = 1,
-    },
-  })
+function OrgAgendaType:_build_time_grid_line(grid_line, metadata)
+  metadata = metadata or { depth = 1 }
+  metadata.date = grid_line.real_date
+  local line = AgendaLine:new({ metadata = metadata })
+  local grid_hl = grid_line.hl_group or '@org.agenda.time_grid'
 
-  local time = '  ' .. grid_line.real_date:format_time() .. ' ' .. config.org_agenda_time_grid.time_separator
+  if metadata.date_column then
+    line:add_token(AgendaLineToken:new(metadata.date_column))
+  end
+  if self.calendar_mode ~= 'Plan' then
+    line:add_token(AgendaLineToken:new({ content = '       ' }))
+  end
+  local indent = metadata.date_column and '' or '  '
+  local time = indent .. grid_line.real_date:format_time() .. ' ' .. config.org_agenda_time_grid.time_separator
   line:add_token(AgendaLineToken:new({
     content = grid_line.is_placeholder and (' '):rep(vim.api.nvim_strwidth(time)) or time,
+    hl_group = grid_hl,
   }))
   line:add_token(AgendaLineToken:new({
     content = grid_line.is_now and config.org_agenda_current_time_string or config.org_agenda_time_grid.time_label,
+    hl_group = grid_hl,
   }))
 
   return line
@@ -516,25 +606,33 @@ end
 ---@return OrgAgendaLine
 function OrgAgendaType:_build_line(agenda_item, metadata)
   local headline = agenda_item.headline
-  local item_hl_group = agenda_item:get_hlgroup()
   local line = AgendaLine:new({
-    hl_group = item_hl_group,
     line_hl_group = headline:is_clocked_in() and 'Visual' or nil,
     headline = headline,
     metadata = {
       agenda_item = agenda_item,
-      depth = 1,
+      depth = metadata.depth or 1,
+      agenda_day = metadata.agenda_day,
+      date_column = metadata.date_column,
       category_length = metadata.category_length,
       label_length = metadata.label_length,
+      todo_length = metadata.todo_length,
+      priority_length = metadata.priority_length,
     },
   })
-  -- The token separator supplies the second space of indentation.
-  line:add_token(AgendaLineToken:new({ content = ' ' }))
+  line:add_token(AgendaLineToken:new(metadata.date_column or { content = ' ' }))
+  local kind, label = agenda_item:calendar_columns(self.calendar_mode ~= 'Plan')
+  if kind ~= '' then
+    line:add_token(AgendaLineToken:new({
+      content = utils.pad_right(kind, 7),
+      hl_group = kind == 'Due' and agenda_item:get_hlgroup() or '@org.agenda.time',
+      trim_for_hl = true,
+    }))
+  end
   if metadata.label_length > 0 then
-    local label = vim.trim(agenda_item.label)
     line:add_token(AgendaLineToken:new({
       content = utils.pad_right(label, metadata.label_length + 1),
-      hl_group = label ~= '' and not item_hl_group and '@org.agenda.time' or nil,
+      hl_group = label ~= '' and agenda_item:get_label_hlgroup() or nil,
       trim_for_hl = true,
     }))
   end
@@ -545,26 +643,27 @@ function OrgAgendaType:_build_line(agenda_item, metadata)
       trim_for_hl = true,
     }))
   end
-  local todo = headline:get_todo()
-  if todo then
-    local todo_hl_group = agenda_item:get_todo_hlgroup()
+  if metadata.todo_length > 0 then
     line:add_token(AgendaLineToken:new({
-      content = todo,
-      hl_group = todo_hl_group,
+      content = utils.pad_right(agenda_item.todo_initial, metadata.todo_length),
+      hl_group = agenda_item.todo_hl_group,
+      trim_for_hl = true,
     }))
   end
-  local priority = headline:get_priority()
-  if priority ~= '' then
-    local priority_hl_group = agenda_item:get_priority_hlgroup()
+  if metadata.priority_length > 0 then
     line:add_token(AgendaLineToken:new({
-      content = ('[#%s]'):format(tostring(priority)),
-      hl_group = priority_hl_group,
+      content = utils.pad_right(agenda_item.priority_label, metadata.priority_length),
+      hl_group = agenda_item.priority_hl_group,
+      trim_for_hl = true,
     }))
   end
   line:add_token(AgendaLineToken:new({
     content = headline:get_title(),
     add_markup_to_headline = rawget(headline, '_data') == nil and headline or nil,
   }))
+  if agenda_item.deadline_note and (kind ~= 'Due' or agenda_item.companion) then
+    line:add_token(AgendaLineToken:new(agenda_item.deadline_note))
+  end
   if not self.remove_tags then
     line:add_tags()
   end
@@ -572,14 +671,41 @@ function OrgAgendaType:_build_line(agenda_item, metadata)
   return line
 end
 
+local function measure_task_columns(columns, item)
+  columns.todo_length = math.max(columns.todo_length, vim.api.nvim_strwidth(item.todo_initial))
+  columns.priority_length = math.max(columns.priority_length, vim.api.nvim_strwidth(item.priority_label))
+end
+
 ---@param agenda_line OrgAgendaLine
 ---@param headline OrgHeadline
 function OrgAgendaType:rerender_agenda_line(agenda_line, headline)
   -- An edit to the headline applies to every time slot in this view.
+  local widths = {}
+  local shared_scope = is_overview(self.span) and 'overview'
   for _, row in ipairs(self:get_lines()) do
-    if row.headline == agenda_line.headline and row.metadata.agenda_item then
-      row.metadata.agenda_item:set_headline(headline)
-      self.view:replace_line(row, self:_build_line(row.metadata.agenda_item, row.metadata))
+    local item = row.metadata.agenda_item
+    if item then
+      if row.headline == agenda_line.headline then
+        item:set_headline(headline)
+        item:prepare_task_columns()
+      end
+      local key = shared_scope or item.date
+      widths[key] = widths[key] or { todo_length = 0, priority_length = 0 }
+      measure_task_columns(widths[key], item)
+    end
+  end
+  -- Adding the first state or removing the last one also shifts sibling titles.
+  for _, row in ipairs(self:get_lines()) do
+    local metadata = row.metadata
+    local item = metadata.agenda_item
+    if item then
+      local columns = widths[shared_scope or item.date]
+      local resized = columns.todo_length ~= metadata.todo_length or columns.priority_length ~= metadata.priority_length
+      if resized or row.headline == agenda_line.headline then
+        metadata.todo_length = columns.todo_length
+        metadata.priority_length = columns.priority_length
+        self.view:replace_line(row, self:_build_line(item, metadata))
+      end
     end
   end
 end
@@ -617,7 +743,8 @@ local function add_item(items, planning_rows, item)
 end
 
 ---@param day OrgAgendaDay
-local function measure_columns(day)
+local function measure_columns(day, compact, show_kind)
+  day.todo_length, day.priority_length = 0, 0
   for i, item in ipairs(day.agenda_items) do
     local category = item.headline:get_category()
     if i == 1 then
@@ -626,9 +753,12 @@ local function measure_columns(day)
       day.category = nil
     end
     day.category_length = math.max(day.category_length, vim.api.nvim_strwidth(category))
-    day.label_length = math.max(day.label_length, vim.api.nvim_strwidth(vim.trim(item.label)))
+    local _, label = item:calendar_columns(show_kind)
+    day.label_length = math.max(day.label_length, vim.api.nvim_strwidth(label))
+    item:prepare_task_columns()
+    measure_task_columns(day, item)
   end
-  if day.category then
+  if day.category and not compact then
     day.category_length = 0
   end
 end
@@ -655,12 +785,20 @@ end
 ---@return OrgAgendaDay[]
 function OrgAgendaType:_get_agenda_days()
   local dates = self.from:get_range_until(self.to)
+  local compact = is_overview(self.span)
   local agenda_days = {}
 
   local headline_dates = {}
+  local actual = self.calendar_mode ~= 'Plan' and Actual:new(self.from, self.to) or nil
   local windows = self.repeat_mode == 'Smart' and repeat_windows(#dates, self.start_on_weekday) or {}
   local repeat_count = self.repeat_mode == 'All' and math.huge or nil
   local function collect(headline)
+    if actual then
+      actual:collect(headline)
+      if self.calendar_mode == 'Actual' then
+        return
+      end
+    end
     for _, date in ipairs(headline:get_valid_dates_for_agenda()) do
       local repeater = date:get_repeater()
       if not repeater or self.repeat_mode ~= 'None' then
@@ -701,14 +839,23 @@ function OrgAgendaType:_get_agenda_days()
         goto continue
       end
       local headline = item.headline
-      local agenda_item = AgendaItem:new(item.headline_date, headline, day, index, repeat_count)
+      local agenda_item = AgendaItem:new(item.headline_date, headline, day, index, repeat_count, compact)
       if agenda_item.is_valid and self:_matches_filters(headline) then
         add_item(date.agenda_items, planning_rows, agenda_item)
       end
       ::continue::
     end
 
-    measure_columns(date)
+    if actual then
+      for i, record in ipairs(actual:for_day(day)) do
+        if self:_matches_filters(record.headline) then
+          local item = AgendaItem:new(record.date, record.headline, day, #headline_dates + i, nil, compact)
+          item.actual = record
+          table.insert(date.agenda_items, item)
+        end
+      end
+    end
+    measure_columns(date, compact, actual ~= nil)
     vim.list_extend(date.agenda_items, self:_prepare_grid_lines(dates, date))
     date.agenda_items = self:_sort(date.agenda_items)
 
@@ -726,6 +873,12 @@ local next_repeat_mode = { Smart = 'All', All = 'None', None = 'Smart' }
 
 function OrgAgendaType:cycle_repeats()
   self.repeat_mode = next_repeat_mode[self.repeat_mode]
+end
+
+local next_calendar_mode = { Plan = 'Actual', Actual = 'Both', Both = 'Plan' }
+
+function OrgAgendaType:cycle_calendar_mode()
+  self.calendar_mode = next_calendar_mode[self.calendar_mode]
 end
 
 function OrgAgendaType:toggle_clock_report()
@@ -776,16 +929,16 @@ function OrgAgendaType:_get_title()
     return self.header
   end
   local span = self.span
+  if is_overview(span) then
+    local last = self.to:subtract({ day = 1 })
+    return utils.capitalize(span) .. '  ' .. self.from:format('%Y-%m-%d') .. ' – ' .. last:format('%Y-%m-%d')
+  end
   if type(span) == 'number' then
     span = string.format('%d days', span)
   end
   local span_number = ''
   span_number = string.format(' (W%s)', self.from:format('%V'))
   return utils.capitalize(span) .. '-agenda' .. span_number .. ':'
-end
-
-function OrgAgendaType:_format_day(day)
-  return day:format('%A %d %B %Y')
 end
 
 ---@private

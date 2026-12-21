@@ -28,6 +28,12 @@ return {
         help_desc = 'Toggle deadline reminders',
       },
     }),
+    org_agenda_cycle_calendar_mode = m.action('agenda.cycle_calendar_mode', {
+      opts = {
+        desc = 'org cycle calendar mode',
+        help_desc = 'Plan → Actual → Both',
+      },
+    }),
     org_agenda_cycle_repeats = m.action('agenda.cycle_repeats', {
       opts = {
         desc = 'org cycle calendar repeats',

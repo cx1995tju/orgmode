@@ -4,7 +4,7 @@ local M = {}
 local left = {
   {
     'Calendar',
-    'org_agenda_cycle_repeats', 'org_agenda_toggle_deadline_warnings',
+    'org_agenda_cycle_calendar_mode', 'org_agenda_cycle_repeats', 'org_agenda_toggle_deadline_warnings',
     'org_agenda_day_view', 'org_agenda_week_view', 'org_agenda_month_view', 'org_agenda_year_view',
     'org_agenda_goto_today', 'org_agenda_goto_date', 'org_agenda_earlier', 'org_agenda_later',
     'org_agenda_clockreport_mode',
@@ -34,6 +34,13 @@ local right = {
 function M.content()
   local content = layout.content('agenda', 'Agenda', left, right)
   return vim.list_extend(content, {
+    '',
+    '  __Calendar overview__',
+    '  `Actual` shows Closed and Clock records. `Both` adds plans.',
+    '  `>` marks today. Each date appears on its first row.',
+    '  States use initials. Filter with full names like `todo="DONE"`.',
+    '  `Plan` is scheduled. `Plan -1d` was planned for yesterday.',
+    '  `Due` marks a deadline. `za` folds a day or a month.',
     '',
     '  __List layouts__',
     '  `Category `  Group entries by category, then by relative path.',

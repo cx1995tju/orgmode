@@ -23,6 +23,13 @@ end
 ---@field is_in_date_range boolean
 ---@field date_range_days number
 ---@field label string
+---@field actual? {kind: string, label: string}
+---@field compact boolean
+---@field deadline_note? OrgAgendaLineTokenOpts
+---@field todo_initial string
+---@field priority_label string
+---@field todo_hl_group? string
+---@field priority_hl_group? string
 ---@field index number
 ---@field companion OrgAgendaItem | nil
 local AgendaItem = {}
@@ -32,9 +39,11 @@ local AgendaItem = {}
 ---@param date OrgDate date for which item should be rendered
 ---@param index? number
 ---@param repeat_count? number Override the configured repeat limit for this view
+---@param compact? boolean Use short labels in multi-day overviews
 ---@return OrgAgendaItem
-function AgendaItem:new(headline_date, headline, date, index, repeat_count)
+function AgendaItem:new(headline_date, headline, date, index, repeat_count, compact)
   local opts = {}
+  opts.compact = compact or false
   opts.headline_date = headline_date
   opts.real_date = headline_date
   opts.headline = headline
@@ -69,6 +78,9 @@ end
 ---@param headline OrgHeadline
 function AgendaItem:set_headline(headline)
   self.headline = headline
+  if self.companion then
+    self.companion.headline = headline
+  end
   if self.is_valid then
     self:_generate_data()
   end
@@ -87,7 +99,36 @@ function AgendaItem:_process()
 end
 
 function AgendaItem:_generate_data()
-  self.label = self:_generate_label()
+  self.label, self.deadline_note = self:_generate_label()
+end
+
+-- In Both, keep the source of each row separate from its time. The TODO
+-- keyword describes the current headline and can be identical on every row.
+---@return string kind
+---@return string label
+function AgendaItem:calendar_columns(show_kind)
+  if self.actual then
+    return self.actual.kind, self.actual.label
+  end
+  if not show_kind then
+    return '', vim.trim(self.label)
+  end
+  if self.headline_date:is_none() then
+    return 'Event', vim.trim(self.label)
+  end
+  if self.is_same_day and self.real_date:has_time() then
+    return self.headline_date:is_deadline() and 'Due' or 'Plan', self:_format_time(self.headline_date)
+  end
+  local scheduled = self.headline_date:is_scheduled() and self or self.companion
+  if scheduled then
+    local days = scheduled.headline_date:diff(self.date)
+    return 'Plan', scheduled.is_same_day and '' or ('%+dd'):format(days)
+  end
+  local days = self.real_date:diff(self.date)
+  if days < 0 then
+    return 'Due', ('%dd late'):format(-days)
+  end
+  return 'Due', days == 0 and '' or ('in %dd'):format(days)
 end
 
 function AgendaItem:_is_valid_for_today()
@@ -165,9 +206,19 @@ end
 
 ---@private
 ---@return string
+function AgendaItem:_time_label()
+  local time = self:_format_time(self.headline_date)
+  return self.compact and time .. ' ' or add_padding(time)
+end
+
+---@private
+---@return string
 function AgendaItem:_generate_single_label()
-  local time = self.headline_date:has_time() and add_padding(self:_format_time(self.headline_date)) or ''
+  local time = self.headline_date:has_time() and self:_time_label() or ''
   if self.headline_date:is_deadline() then
+    if self.compact then
+      return self.is_same_day and 'Due' or self:_deadline_status()
+    end
     if self.is_same_day then
       return time .. 'Deadline:'
     end
@@ -176,12 +227,10 @@ function AgendaItem:_generate_single_label()
 
   if self.headline_date:is_scheduled() then
     if self.is_same_day then
-      return time .. 'Scheduled:'
+      return time ~= '' and vim.trim(time) or (self.compact and 'Plan' or 'Scheduled:')
     end
 
-    local diff = math.abs(self.date:diff(self.headline_date))
-
-    return 'Sched. ' .. diff .. 'x:'
+    return ('Plan %+dd'):format(self.headline_date:diff(self.date))
   end
 
   if self.headline_date.is_date_range_start then
@@ -209,15 +258,46 @@ function AgendaItem:set_companion(companion)
   self:_generate_data()
 end
 
-function AgendaItem:_generate_label()
-  local primary = self:_generate_single_label()
-  if not self.companion then
-    return primary
+---@private
+---@return string
+function AgendaItem:_deadline_status()
+  local days = self.real_date:diff(self.date)
+  if days > 0 then
+    return ('Due in %dd'):format(days)
+  elseif days < 0 then
+    return ('Overdue %dd'):format(-days)
   end
-  local secondary = self.companion:_generate_single_label()
-  -- Strip trailing colon from primary label and combine
-  primary = primary:gsub(':$', '')
-  return primary .. ', ' .. secondary
+  return self.is_today and 'Due today' or 'Due'
+end
+
+---@private
+---@return string label
+---@return OrgAgendaLineTokenOpts? deadline_note
+function AgendaItem:_generate_label()
+  if not self.companion then
+    if self.compact and self.is_same_day and self.headline_date:is_deadline() and self.real_date:has_time() then
+      return vim.trim(self:_time_label()), { content = '[Due]', hl_group = self:get_hlgroup() }
+    end
+    return self:_generate_single_label()
+  end
+  -- The primary item determines sorting, regardless of which date supplies the label.
+  local scheduled, deadline = self, self.companion
+  if self.headline_date:is_deadline() then
+    scheduled, deadline = self.companion, self
+  end
+  if not scheduled.headline_date:is_scheduled() or not deadline.headline_date:is_deadline() then
+    local primary = self:_generate_single_label():gsub(':$', '')
+    return primary .. ', ' .. self.companion:_generate_single_label()
+  end
+
+  local label = scheduled:_generate_single_label()
+  local status = deadline:_deadline_status()
+  if deadline.is_same_day and deadline.real_date:has_time() then
+    -- A timed deadline occupies the time column, so move the plan into the note.
+    status = status .. ' · ' .. label:gsub(':$', '')
+    label = vim.trim(deadline:_time_label())
+  end
+  return label, { content = '[' .. status .. ']', hl_group = deadline:get_hlgroup() }
 end
 
 ---@private
@@ -271,6 +351,19 @@ function AgendaItem:get_hlgroup()
   return nil
 end
 
+---@return string
+function AgendaItem:get_label_hlgroup()
+  -- A merged deadline has its own highlight after the title.
+  if self.is_same_day and self.real_date:has_time() and (self.deadline_note or self.headline_date:is_scheduled()) then
+    return '@org.agenda.time'
+  end
+  local item = self
+  if self.deadline_note and self.headline_date:is_deadline() and self.companion then
+    item = self.companion
+  end
+  return item:get_hlgroup() or '@org.agenda.time'
+end
+
 function AgendaItem:get_todo_hlgroup()
   local todo_keyword, _, type = self.headline:get_todo()
   if not todo_keyword then
@@ -280,11 +373,22 @@ function AgendaItem:get_todo_hlgroup()
 end
 
 function AgendaItem:get_priority_hlgroup()
-  local priority, priority_node = self.headline:get_priority()
-  if not priority_node then
+  local priority = self.headline:get_priority()
+  if not priority or priority == '' then
     return
   end
-  return hl_map.priority[priority].hl_group, priority
+  local face = hl_map.priority[priority]
+  return face and face.hl_group, priority
+end
+
+-- Read each field once for both column measurement and rendering.
+function AgendaItem:prepare_task_columns()
+  local todo_hl, todo = self:get_todo_hlgroup()
+  local priority_hl, priority = self:get_priority_hlgroup()
+  self.todo_initial = todo and vim.fn.strcharpart(todo, 0, 1) or ''
+  self.priority_label = priority and ('[#%s]'):format(priority) or ''
+  self.todo_hl_group = todo_hl
+  self.priority_hl_group = priority_hl
 end
 
 return AgendaItem

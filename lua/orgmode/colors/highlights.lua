@@ -85,26 +85,28 @@ function M.link_highlights()
 end
 
 function M.define_agenda_colors()
-  local keyword_colors = colors.get_todo_keywords_colors()
-  local c = {
-    deadline = '@org.agenda.deadline',
-    upcoming_deadline = '@org.agenda.deadline.upcoming',
-    ok = '@org.agenda.scheduled',
-    warning = '@org.agenda.scheduled_past',
-  }
-  for type, hlname in pairs(c) do
-    vim.cmd(
-      string.format('hi default %s guifg=%s ctermfg=%s', hlname, keyword_colors[type].gui, keyword_colors[type].cterm)
-    )
+  -- Keep the calendar columns quiet next to user-defined TODO faces.
+  local dark = vim.o.background == 'dark'
+  local function define(name, opts)
+    opts.default = true
+    vim.api.nvim_set_hl(0, '@org.agenda.' .. name, opts)
   end
-  vim.cmd(
-    ('hi default @org.agenda.time_grid guifg=%s ctermfg=%s'):format(
-      keyword_colors.warning.gui,
-      keyword_colors.warning.cterm
-    )
-  )
-
-  M.define_org_todo_keyword_colors()
+  define('day', { fg = dark and '#ADC3D2' or '#375D73', ctermfg = dark and 110 or 24 })
+  define('weekend', { fg = dark and '#ADC3D2' or '#375D73', ctermfg = dark and 110 or 24, bold = true })
+  define('today', {
+    fg = dark and '#DAEAF2' or '#214F65',
+    bg = dark and '#374953' or '#DCECF3',
+    ctermfg = dark and 153 or 24,
+    bold = true,
+  })
+  define('weekend.today', { link = '@org.agenda.today' })
+  define('time', { fg = dark and '#C4C2BC' or '#474D52', ctermfg = dark and 250 or 239 })
+  define('calendar.category', { fg = dark and '#A79F95' or '#69615B', ctermfg = dark and 248 or 241 })
+  define('time_grid', { link = 'Comment' })
+  define('scheduled', { link = '@org.agenda.time' })
+  define('scheduled_past', { fg = dark and '#DAB47F' or '#855308', ctermfg = dark and 180 or 94 })
+  define('deadline.upcoming', { link = '@org.agenda.scheduled_past' })
+  define('deadline', { fg = dark and '#E69482' or '#A03A32', ctermfg = dark and 174 or 124, bold = true })
 end
 
 function M.define_org_todo_keyword_colors()
