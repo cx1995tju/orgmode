@@ -129,6 +129,44 @@ describe('Agenda dispatcher', function()
       end)
     end)
 
+    it('filters custom headline properties in the TODO and Match views using ' .. source, function()
+      helpers.create_agenda_files({
+        {
+          filename = 'tasks.org',
+          content = {
+            '#+CATEGORY: Work',
+            '* TODO Plan',
+            ':PROPERTIES:',
+            ':OWNER: Alice',
+            ':Points: 5',
+            ':END:',
+            '* TODO Review',
+            ':PROPERTIES:',
+            ':OWNER: Alice',
+            ':Points: 2',
+            ':END:',
+            '* TODO Other',
+            ':PROPERTIES:',
+            ':OWNER: Bob',
+            ':Points: 5',
+            ':END:',
+            '* TODO Unassigned',
+          },
+        },
+      }, { org_todo_keywords = { 'TODO', '|', 'DONE' } })
+      with_source(source, function()
+        local agenda = orgmode.agenda
+        local query = 'owner="Alice"+POINTS>=3'
+        agenda:open_by_key('T'):wait()
+        agenda.filters:parse(query)
+        agenda:render()
+        assert.are.same({ 'Work:', '  TODO Plan' }, outline())
+
+        agenda:tags({ match_query = query }):wait()
+        assert.are.same({ 'Work:', '  TODO Plan' }, outline())
+      end)
+    end)
+
     it('matches any configured opportunity tag using ' .. source, function()
       helpers.create_agenda_files({
         {

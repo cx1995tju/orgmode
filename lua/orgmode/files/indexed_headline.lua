@@ -98,7 +98,12 @@ function IndexedHeadline:get_tags()
 end
 
 function IndexedHeadline:get_own_properties()
-  return self._data.properties or {}, nil
+  -- Match Headline:get_own_properties() without changing the index's uppercase keys.
+  local properties = {}
+  for name, value in pairs(self._data.properties or {}) do
+    properties[name:lower()] = value
+  end
+  return properties, nil
 end
 
 function IndexedHeadline:get_property(name, inherit)
@@ -249,10 +254,7 @@ end
 
 ---@return table
 function IndexedHeadline:build_search_props()
-  local props = {}
-  for k, v in pairs(self._data.properties or {}) do
-    props[k] = v
-  end
+  local props = self:get_own_properties()
   props.category = self._data.category
   props.deadline = self._data.dates and self._data.dates.DEADLINE or nil
   props.scheduled = self._data.dates and self._data.dates.SCHEDULED or nil
