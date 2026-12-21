@@ -881,6 +881,9 @@ Possible values:
 - =number= - Show only given number of future repeats
 - ='next'= - Show only the next repeat
 
+Smart mode respects this limit, counting from the original timestamp.
+Use [[#org_agenda_cycle_repeats][vr]] in the calendar to show all occurrences or hide repeating entries.
+
 
 *** org_capture_templates
 :PROPERTIES:
@@ -1446,6 +1449,11 @@ require('orgmode').setup({
 :END:
 Mappings used in agenda view window.
 
+The calendar lists each time slot on its own line. To split one task across
+the day, add a separate active timestamp for each slot under its headline.
+Each row opens the same headline. If all entries for a day share a category,
+the date heading shows it once. Otherwise each row shows its category.
+
 Agenda views open fully expanded. Use the standard Neovim fold commands
 on a category, directory, file or parent headline. In the calendar, each
 date with entries forms a fold.
@@ -1485,6 +1493,41 @@ Go to span with for today.
 :END:
 - Mapped to: =vd=
 Show agenda day view.
+
+**** org_agenda_cycle_repeats
+:PROPERTIES:
+:CUSTOM_ID: org_agenda_cycle_repeats
+:END:
+- Mapped to: =vr=
+
+Press =vr= to cycle through Smart, All and None. The calendar header shows
+the current mode. Refreshing, changing dates or switching spans keeps the
+mode. A new calendar opens in Smart mode.
+
+- Smart keeps daily events (=+1d=) on today in multi-day views, weekly
+  events (=+1w= or =+7d=) in this week in month and year views, and monthly
+  events (=+1m=) in this month in year views. Other intervals stay visible.
+  For numeric spans the thresholds are more than 1, 7 and 31 days.
+- All shows every occurrence in the visible dates, overriding
+  =org_agenda_show_future_repeats= for this view.
+- None hides repeating timestamps, including their original dates.
+
+The same rules apply to =++= and =.+= repeaters. A separate non-repeating
+timestamp under the same headline remains visible in every mode.
+
+**** org_agenda_toggle_deadline_warnings
+:PROPERTIES:
+:CUSTOM_ID: org_agenda_toggle_deadline_warnings
+:END:
+- Mapped to: =vD=
+
+Press =vD= in the calendar to hide advance deadline reminders such as
+=In 9 d.= under today. Press it again to show them. An entry scheduled for
+today stays visible as =Scheduled:= even if its deadline is later. Overdue
+items and deadlines on their due dates stay visible.
+
+The calendar header indicates when reminders are hidden. The setting lasts
+through refreshes and date changes. Opening a new calendar restores reminders.
 
 **** org_agenda_week_view
 :PROPERTIES:
@@ -1683,9 +1726,7 @@ in Category. The calendar stays grouped by date.
 :CUSTOM_ID: org_agenda_filter
 :END:
 - Mapped to: =/=
-Open prompt that allows filtering current agenda view by category, tags
-and title (vim regex, see =:help vim.regex()=)
-Example:
+Filter the current agenda view by category, tag, headline property or title.
 
 Having =todos.org= file with headlines that have tags =mytag= or
 =myothertag=, and some of them have =check= in content, this search:
@@ -1711,6 +1752,18 @@ Combine filters as usual. For example, =category~"^team/"-tag~"^done$"/plan/=
 shows entries in categories starting with =Team/= whose titles match =plan=
 and excludes entries tagged =DONE=.
 
+In both =/= and Match (=<Leader>oaM=), replace =prop= in =prop="value"=
+or =prop~"pattern"= with a property name. For example, =owner="Alice"=
+matches the exact value of =:OWNER:=, while =owner~"^ali"= matches
+values starting with =ali=. Property names and property regexes ignore
+case by default. Use =owner~"\C^Ali"= to require that capitalization.
+A missing property never matches a regex, even =.*=.
+
+Join conditions with =+= (AND), =|= (OR) or =-= (exclude). Operators inside
+a quoted pattern belong to the regex. For example, =owner~"^ali"+points>=3=
+requires both conditions. =todo~"\v^(next|active)$"-owner~"^bob$"= selects
+NEXT or ACTIVE entries except those owned by Bob.
+
 **** org_agenda_preview
 :PROPERTIES:
 :CUSTOM_ID: org_agenda_preview
@@ -1722,8 +1775,10 @@ and excludes entries tagged =DONE=.
 :PROPERTIES:
 :CUSTOM_ID: org_agenda_show_help
 :END:
-- Mapped to: =g?=
-Show help popup with mappings
+- Mapped to: =h= or =g?=
+Show shortcuts grouped by task in any agenda view. The popup uses two
+columns when space permits. Scroll with =j= and =k=, then press =q= or
+=<Esc>= to return to the agenda.
 
 These mappings live under =mappings.agenda=, and can be changed like
 this:

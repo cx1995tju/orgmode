@@ -848,10 +848,15 @@ function Headline:get_plan_dates()
     if name ~= 'NONE' then
       has_plan_dates = true
     end
-    dates[name:upper()] = Date.from_node(timestamp, self.file:get_source(), {
-      type = name:upper(),
-    })
-    dates_nodes[name:upper()] = node
+    name = name:upper()
+    local parsed = Date.from_node(timestamp, self.file:get_source(), { type = name })
+    -- The first line below a headline can contain several plain timestamps.
+    if name == 'NONE' and dates[name] then
+      vim.list_extend(dates[name], parsed)
+    else
+      dates[name] = parsed
+    end
+    dates_nodes[name] = node
   end
   return dates, dates_nodes, has_plan_dates
 end

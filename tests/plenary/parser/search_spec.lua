@@ -110,6 +110,18 @@ describe('Search parser', function()
     }))
   end)
 
+  it('combines tags, exact properties and regexps across alternatives', function()
+    local search = Search:new([[review|OWNER="Bob"+team_id~"\v^ops/(dev|qa)-\d+$"/NEXT]])
+    assert.is_true(search:check({ tags = { 'review' }, props = {}, todo = 'NEXT' }))
+    local item = { tags = {}, props = { owner = 'Bob', team_id = 'Ops/QA-42' }, todo = 'NEXT' }
+    assert.is_true(search:check(item))
+    item.todo = 'DONE'
+    assert.is_false(search:check(item))
+    item.todo = 'NEXT'
+    item.props.team_id = 'Ops/Other-42'
+    assert.is_false(search:check(item))
+  end)
+
   it('should parse search term and match number properties and value', function()
     local result = Search:new('PAGES>=1000&ITEMS<500&COUNT=10&CALCULATION<>5&BOOKS>3+WORK')
     assert.is.True(result:check({

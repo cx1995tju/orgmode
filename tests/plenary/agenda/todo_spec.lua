@@ -156,14 +156,19 @@ describe('Agenda dispatcher', function()
       }, { org_todo_keywords = { 'TODO', '|', 'DONE' } })
       with_source(source, function()
         local agenda = orgmode.agenda
-        local query = 'owner="Alice"+POINTS>=3'
-        agenda:open_by_key('T'):wait()
-        agenda.filters:parse(query)
-        agenda:render()
-        assert.are.same({ 'Work:', '  TODO Plan' }, outline())
+        for _, query in ipairs({
+          'owner="Alice"+POINTS>=3',
+          [[+OWNER~"^ali"+points~"^5$"+todo~"^todo$"]],
+          [[todo="TODO"+points>=3-owner~"bob"]],
+        }) do
+          agenda:open_by_key('T'):wait()
+          agenda.filters:parse(query)
+          agenda:render()
+          assert.are.same({ 'Work:', '  TODO Plan' }, outline(), query)
 
-        agenda:tags({ match_query = query }):wait()
-        assert.are.same({ 'Work:', '  TODO Plan' }, outline())
+          agenda:tags({ match_query = query }):wait()
+          assert.are.same({ 'Work:', '  TODO Plan' }, outline(), query)
+        end
       end)
     end)
 

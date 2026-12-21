@@ -101,9 +101,34 @@ describe('Agenda filter', function()
     check([[~"42$"]], { true, false, false }, { 'categories' })
   end)
 
-  it('retains the active filter when a name regexp is invalid', function()
+  it('combines property regexps with names, tags and a title regexp', function()
+    local file = helpers.create_file({
+      '#+CATEGORY: Work',
+      '* Review plan :Ready:',
+      ':PROPERTIES:',
+      ':TEAM_ID: Ops/42',
+      ':OWNER: Alice',
+      ':END:',
+      '* Other plan :Ready:',
+      ':PROPERTIES:',
+      ':OWNER: Bob',
+      ':END:',
+    })
+    local review, other = unpack(file:get_headlines())
+    local function check(query, first, second)
+      local filter = AgendaFilter:new():parse(query)
+      assert.are.same({ first, second }, { filter:matches(review), filter:matches(other) }, query)
+    end
+    check([[work+tag~"^ready$"+team_id~"^ops/\d\+$"+owner~"\v^(ali|bo)"/plan/]], true, false)
+    check([[owner~"^bo"|TEAM_ID~"42$"]], true, true)
+    check([[owner~"\C^alice"]], false, false)
+    check([[team_id~".*"]], true, false)
+    check([[level~"^1$"-owner~"ali"]], false, true)
+  end)
+
+  it('retains the active filter when a regexp is invalid', function()
     local filter = AgendaFilter:new():parse('Work')
-    for _, expression in ipairs({ [[~"\("]], [[-tag~"unfinished]] }) do
+    for _, expression in ipairs({ [[~"\("]], [[-tag~"unfinished]], [[work+owner~"\("]], [[owner~"unfinished]] }) do
       assert.has_error(function()
         filter:parse(expression)
       end)

@@ -1036,6 +1036,14 @@ function OrgDate:repeats_on(date, repeat_count)
     return false
   end
   repeater = repeater:gsub('^%.', ''):gsub('^%+%+', '+')
+  -- Day and week intervals have a fixed number of calendar days. Avoid
+  -- walking the whole series for every day in a month or year view.
+  local amount, unit = repeater:match('^%+(%d+)([dw])')
+  if amount then
+    local interval = tonumber(amount) * (unit == 'w' and 7 or 1)
+    local days = date:diff(self)
+    return interval > 0 and days >= 0 and days % interval == 0 and (not repeat_count or days <= repeat_count * interval)
+  end
   local repeat_date = self:start_of('day')
   local date_start = date:start_of('day')
   local counter = 0

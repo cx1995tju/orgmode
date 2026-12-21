@@ -8,140 +8,152 @@ return {
   agenda = {
     org_agenda_later = m.action(
       'agenda.advance_span',
-      { args = { 1 }, opts = { desc = 'org next agenda span', help_desc = 'Go forward one span' } }
+      { args = { 1 }, opts = { desc = 'org next agenda span', help_desc = 'Next period' } }
     ),
     org_agenda_earlier = m.action(
       'agenda.advance_span',
-      { args = { -1 }, opts = { desc = 'org prev agenda span', help_desc = 'Go backward one span' } }
+      { args = { -1 }, opts = { desc = 'org prev agenda span', help_desc = 'Previous period' } }
     ),
     org_agenda_goto_today = m.action(
       'agenda.reset',
-      { opts = { desc = 'org goto today', help_desc = "Go to today's span" } }
+      { opts = { desc = 'org goto today', help_desc = 'Today' } }
     ),
     org_agenda_day_view = m.action(
       'agenda.change_span',
-      { args = { 'day' }, opts = { desc = 'org day view', help_desc = 'Show day view' } }
+      { args = { 'day' }, opts = { desc = 'org day view', help_desc = 'Day view' } }
     ),
+    org_agenda_toggle_deadline_warnings = m.action('agenda.toggle_deadline_warnings', {
+      opts = {
+        desc = 'org toggle deadline warnings',
+        help_desc = 'Toggle deadline reminders',
+      },
+    }),
+    org_agenda_cycle_repeats = m.action('agenda.cycle_repeats', {
+      opts = {
+        desc = 'org cycle calendar repeats',
+        help_desc = 'Repeats  Smart → All → None',
+      },
+    }),
     org_agenda_week_view = m.action(
       'agenda.change_span',
-      { args = { 'week' }, opts = { desc = 'org week view', help_desc = 'Show week view' } }
+      { args = { 'week' }, opts = { desc = 'org week view', help_desc = 'Week view' } }
     ),
     org_agenda_month_view = m.action(
       'agenda.change_span',
-      { args = { 'month' }, opts = { desc = 'org month view', help_desc = 'Show month view' } }
+      { args = { 'month' }, opts = { desc = 'org month view', help_desc = 'Month view' } }
     ),
     org_agenda_year_view = m.action(
       'agenda.change_span',
-      { args = { 'year' }, opts = { desc = 'org year view', help_desc = 'Show year view' } }
+      { args = { 'year' }, opts = { desc = 'org year view', help_desc = 'Year view' } }
     ),
     org_agenda_quit = m.action('agenda.quit', { opts = { desc = 'org close agenda', help_desc = 'Close agenda' } }),
     org_agenda_switch_to = m.action(
       'agenda.switch_to_item',
-      { opts = { desc = 'org open agenda item (same buffer)', help_desc = 'Open in current window' } }
+      { opts = { desc = 'org open agenda item (same buffer)', help_desc = 'Open here' } }
     ),
     org_agenda_goto = m.action(
       'agenda.goto_item',
-      { opts = { desc = 'org open agenda item (split buffer)', help_desc = 'Open in another window' } }
+      { opts = { desc = 'org open agenda item (split buffer)', help_desc = 'Open in split' } }
     ),
     org_agenda_goto_date = m.action(
       'agenda.goto_date',
-      { opts = { desc = 'org goto date', help_desc = 'Jump to specific date' } }
+      { opts = { desc = 'org goto date', help_desc = 'Jump to date' } }
     ),
     org_agenda_redo = m.action(
       'agenda.redo',
-      { args = { 'mapping' }, opts = { desc = 'org redo', help_desc = 'Reload org files and redraw' } }
+      { args = { 'mapping' }, opts = { desc = 'org redo', help_desc = 'Refresh agenda' } }
     ),
     org_agenda_todo = m.action(
       'agenda.change_todo_state',
-      { opts = { desc = 'org cycle todo state', help_desc = 'Change TODO state of an item' } }
+      { opts = { desc = 'org cycle todo state', help_desc = 'Change TODO state' } }
     ),
     org_agenda_clock_in = m.action(
       'agenda.clock_in',
-      { opts = { desc = 'org clock in', help_desc = 'Clock in item under cursor' } }
+      { opts = { desc = 'org clock in', help_desc = 'Clock in' } }
     ),
     org_agenda_clock_out = m.action(
       'agenda.clock_out',
-      { opts = { desc = 'org clock out', help_desc = 'Clock out currently active clocked item' } }
+      { opts = { desc = 'org clock out', help_desc = 'Clock out' } }
     ),
     org_agenda_clock_cancel = m.action(
       'agenda.clock_cancel',
-      { opts = { desc = 'org clock cancel', help_desc = 'Cancel clocking on currently active clocked item' } }
+      { opts = { desc = 'org clock cancel', help_desc = 'Cancel clock' } }
     ),
     org_agenda_set_effort = m.action(
       'agenda.set_effort',
-      { opts = { desc = 'org set effort', help_desc = 'Set effort estimate for item under cursor' } }
+      { opts = { desc = 'org set effort', help_desc = 'Set effort estimate' } }
     ),
     org_agenda_clock_goto = m.action(
       'clock.org_clock_goto',
-      { opts = { desc = 'org goto active clock item', help_desc = 'Jump to currently active clock item' } }
+      { opts = { desc = 'org goto active clock item', help_desc = 'Go to running clock' } }
     ),
     org_agenda_clockreport_mode = m.action(
       'agenda.toggle_clock_report',
-      { opts = { desc = 'org clockreport mode', help_desc = 'Toggle clock report for current agenda time range' } }
+      { opts = { desc = 'org clockreport mode', help_desc = 'Toggle clock report' } }
     ),
     org_agenda_priority = m.action(
       'agenda.set_priority',
-      { opts = { desc = 'org set priority', help_desc = 'Set priority for current item' } }
+      { opts = { desc = 'org set priority', help_desc = 'Set priority' } }
     ),
     org_agenda_priority_up = m.action(
       'agenda.priority_up',
-      { opts = { desc = 'org increase priority', help_desc = 'Increase priority for current item' } }
+      { opts = { desc = 'org increase priority', help_desc = 'Raise priority' } }
     ),
     org_agenda_priority_down = m.action(
       'agenda.priority_down',
-      { opts = { desc = 'org decrease priority', help_desc = 'Decrease priority for current item' } }
+      { opts = { desc = 'org decrease priority', help_desc = 'Lower priority' } }
     ),
     org_agenda_archive = m.action(
       'agenda.archive',
-      { opts = { desc = 'org archive subtree', help_desc = 'Archive headline to archive file' } }
+      { opts = { desc = 'org archive subtree', help_desc = 'Archive subtree' } }
     ),
     org_agenda_toggle_archive_tag = m.action(
       'agenda.toggle_archive_tag',
-      { opts = { desc = 'org toggle archive tag', help_desc = 'Toggle "ARCHIVE" tag on current headline' } }
+      { opts = { desc = 'org toggle archive tag', help_desc = 'Toggle ARCHIVE tag' } }
     ),
     org_agenda_set_tags = m.action(
       'agenda.set_tags',
-      { opts = { desc = 'org set tags', help_desc = 'Change tags of current headline' } }
+      { opts = { desc = 'org set tags', help_desc = 'Edit tags' } }
     ),
     org_agenda_deadline = m.action(
       'agenda.set_deadline',
-      { opts = { desc = 'org deadline', help_desc = 'Insert/Update deadline date on current headline' } }
+      { opts = { desc = 'org deadline', help_desc = 'Set deadline' } }
     ),
     org_agenda_schedule = m.action(
       'agenda.set_schedule',
-      { opts = { desc = 'org schedule', help_desc = 'Insert/Update scheduled date on current headline' } }
+      { opts = { desc = 'org schedule', help_desc = 'Schedule task' } }
     ),
     org_agenda_cycle_grouping = m.action('agenda.cycle_grouping', {
       opts = {
         desc = 'org cycle agenda grouping',
-        help_desc = 'Cycle grouping by category, directory or none',
+        help_desc = 'Category → Folder → Flat',
       },
     }),
     org_agenda_filter = m.action('agenda.filter', {
       opts = {
         desc = 'org filter',
-        help_desc = 'Open prompt that allows filtering by category, tags and title(vim regex)',
+        help_desc = 'Filter tags, props, titles',
       },
     }),
     org_agenda_open_at_point = m.action(
       'agenda.open_at_point',
-      { opts = { desc = 'org open', help_desc = 'Open hyperlink under cursor' } }
+      { opts = { desc = 'org open', help_desc = 'Follow link' } }
     ),
     org_agenda_refile = m.action('agenda.refile', {
       opts = {
         desc = 'org refile',
-        help_desc = 'Refile headline to specific destination',
+        help_desc = 'Refile subtree',
       },
     }),
     org_agenda_preview = m.action('agenda.preview_item', {
       opts = {
         desc = 'org preview',
-        help_desc = 'Preview agenda item in floating window',
+        help_desc = 'Preview item',
       },
     }),
     org_agenda_add_note = m.action(
       'agenda.add_note',
-      { opts = { desc = 'org add note', help_desc = 'Add a note to the current headline' } }
+      { opts = { desc = 'org add note', help_desc = 'Add note' } }
     ),
     org_agenda_show_help = m.action(
       'org_mappings.show_help',

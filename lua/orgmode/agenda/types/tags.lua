@@ -47,10 +47,21 @@ end
 
 function OrgAgendaTagsType:prepare()
   if self.id or self.match_query and self.match_query ~= '' then
-    return self
+    return self:_set_query(self.match_query)
   end
 
   return self:get_tags()
+end
+
+function OrgAgendaTagsType:_set_query(query)
+  local ok, search = pcall(Search.new, Search, query)
+  if not ok then
+    utils.echo_error(tostring(search))
+    return false
+  end
+  self.match_query = query
+  self._cached_search = search
+  return self
 end
 
 function OrgAgendaTagsType:_get_search()
@@ -135,8 +146,7 @@ function OrgAgendaTagsType:get_tags()
       utils.echo_warning('Invalid tag.')
       return false
     end
-    self.match_query = tags
-    return self
+    return self:_set_query(tags)
   end)
 end
 

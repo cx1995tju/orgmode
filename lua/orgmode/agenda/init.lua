@@ -307,6 +307,14 @@ function Agenda:change_span(span)
   return self:_call_view_and_render('change_span', span)
 end
 
+function Agenda:toggle_deadline_warnings()
+  return self:_call_view_and_render('toggle_deadline_warnings')
+end
+
+function Agenda:cycle_repeats()
+  return self:_call_view_and_render('cycle_repeats')
+end
+
 function Agenda:open_day(day)
   return self:open_view('agenda', {
     span = 'day',
@@ -583,7 +591,8 @@ end
 
 function Agenda:filter()
   self.filters:parse_available_filters(self.views)
-  return Input.open('Filter [name, ~"name regexp", /title regexp/]: ', self.filters.value, function(arg_lead)
+  local prompt = 'Filter [name, ~"regex", prop="value", prop~"regex", /title/, +AND |OR -NOT]: '
+  return Input.open(prompt, self.filters.value, function(arg_lead)
     return self.filters:get_completion_list(arg_lead)
   end):next(function(value)
     if not value or value == self.filters.value then

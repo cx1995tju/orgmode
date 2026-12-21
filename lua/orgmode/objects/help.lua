@@ -12,7 +12,7 @@ function Help.show(type)
   end
   local content = Help.prepare_content(type)
   local longest = utils.reduce(content, function(acc, item)
-    return math.max(acc, item:len())
+    return math.max(acc, vim.api.nvim_strwidth(item))
   end, 0)
 
   local window_opts = {
@@ -38,7 +38,8 @@ function Help.show(type)
   vim.api.nvim_buf_set_lines(Help.buf, 0, -1, true, content)
 
   vim.api.nvim_set_option_value('winhl', 'Normal:Normal', { win = Help.win })
-  vim.api.nvim_set_option_value('wrap', false, { win = Help.win })
+  vim.api.nvim_set_option_value('wrap', type == 'agenda' and longest > window_opts.width, { win = Help.win })
+  vim.api.nvim_set_option_value('linebreak', true, { win = Help.win })
   vim.api.nvim_set_option_value('conceallevel', 3, { win = Help.win })
   vim.api.nvim_set_option_value('concealcursor', 'nvic', { win = Help.win })
   vim.api.nvim_set_option_value('modifiable', false, { buf = Help.buf })
@@ -113,11 +114,13 @@ end
 
 ---@return string[]
 function Help.prepare_content(buffer_type)
+  if buffer_type == 'agenda' then
+    return require('orgmode.agenda.help').content()
+  end
   local opts_by_type = {
     org = { title = 'Org', include_org_mappings = false },
     capture = { title = 'Capture', include_org_mappings = true },
     note = { title = 'Note', include_org_mappings = true },
-    agenda = { title = 'Agenda', include_org_mappings = false },
     edit_src = { title = 'Edit src', include_org_mappings = false },
   }
   local max_height = vim.o.lines - 2

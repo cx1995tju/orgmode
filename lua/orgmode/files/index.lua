@@ -2,7 +2,7 @@ local utils = require('orgmode.utils')
 local config = require('orgmode.config')
 local IndexedHeadline = require('orgmode.files.indexed_headline')
 local OrgFile = require('orgmode.files.file')
-local INDEX_VERSION = 7
+local INDEX_VERSION = 8
 
 ---@class OrgIndex
 ---@field path string
@@ -451,15 +451,15 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
       goto continue
     end
 
-    local deadline = line:match('^%s*DEADLINE:%s*(<[^>]+>)')
-    if deadline then
-      current_headline.dates.DEADLINE = deadline
-      goto continue
-    end
-
-    local scheduled = line:match('^%s*SCHEDULED:%s*(<[^>]+>)')
-    if scheduled then
-      current_headline.dates.SCHEDULED = scheduled
+    local kind, timestamp, rest = line:match('^%s*(%u+):%s*(<[^>]+>)(.*)$')
+    if kind == 'DEADLINE' or kind == 'SCHEDULED' then
+      current_headline.dates[kind] = timestamp
+      -- A planning line can include both fields in either order.
+      local other = kind == 'DEADLINE' and 'SCHEDULED' or 'DEADLINE'
+      local second = rest:match('^%s+' .. other .. ':%s*(<[^>]+>)')
+      if second then
+        current_headline.dates[other] = second
+      end
       goto continue
     end
 

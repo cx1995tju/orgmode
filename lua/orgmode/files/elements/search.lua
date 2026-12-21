@@ -1,5 +1,3 @@
---TODO: Support regex search
-
 local Date = require('orgmode.objects.date')
 
 ---@class OrgSearch
@@ -37,7 +35,7 @@ AndItem.__index = AndItem
 local TagMatch = {}
 TagMatch.__index = TagMatch
 
----@alias OrgPropertyMatch OrgPropertyDateMatch|OrgPropertyStringMatch|OrgPropertyNumberMatch
+---@alias OrgPropertyMatch OrgPropertyDateMatch|OrgPropertyStringMatch|OrgPropertyNumberMatch|OrgPropertyRegexMatch
 local PropertyMatch = {}
 PropertyMatch.__index = PropertyMatch
 
@@ -57,6 +55,12 @@ PropertyDateMatch.__index = PropertyDateMatch
 ---@field folded_value? string
 local PropertyStringMatch = {}
 PropertyStringMatch.__index = PropertyStringMatch
+
+---@class OrgPropertyRegexMatch
+---@field name string
+---@field regex vim.regex
+local PropertyRegexMatch = {}
+PropertyRegexMatch.__index = PropertyRegexMatch
 
 ---@class OrgPropertyNumberMatch
 ---@field name string
@@ -274,6 +278,37 @@ function AndItem:_new()
 end
 
 ---@param input string
+---@param agenda_filter boolean
+---@return OrgTagMatch|OrgPropertyRegexMatch|nil, string
+local function parse_regex(input, agenda_filter)
+  local scope, start = input:match('^([^%-%+=<>&|/~"]*)~"()')
+  if not scope or (scope == '' and not agenda_filter) then
+    return nil, input
+  end
+  scope = scope:lower()
+
+  local pos = start
+  while pos <= #input do
+    local char = input:sub(pos, pos)
+    if char == '"' then
+      local pattern = input:sub(start, pos - 1)
+      if not vim.startswith(pattern, [[\C]]) then
+        pattern = [[\c]] .. pattern
+      end
+      local regex = vim.regex(pattern)
+      local remaining = input:sub(pos + 1)
+      if scope == '' or scope == 'tag' or (agenda_filter and scope == 'category') then
+        return setmetatable({ regex = regex, scope = scope ~= '' and scope or nil }, TagMatch), remaining
+      end
+      return setmetatable({ regex = regex, name = scope }, PropertyRegexMatch), remaining
+    end
+    -- Keep Vim escapes intact, including an escaped quote inside the regexp.
+    pos = pos + (char == '\\' and 2 or 1)
+  end
+  error('Missing closing quote in search regexp', 0)
+end
+
+---@param input string
 ---@param literal_values? table<string, string>
 ---@return OrgAndItem?, string
 function AndItem:parse(input, literal_values)
@@ -294,9 +329,7 @@ function AndItem:parse(input, literal_values)
     ---@type OrgMatchable?
     local matchable
 
-    if literal_values then
-      matchable, input = TagMatch:parse_regex(input)
-    end
+    matchable, input = parse_regex(input, literal_values ~= nil)
     if not matchable then
       matchable, input = PropertyMatch:parse(input, literal_values ~= nil)
     end
@@ -351,35 +384,6 @@ function TagMatch:_new(tag, ignore_case)
   setmetatable(tag_match, TagMatch)
 
   return tag_match
-end
-
----@param input string
----@return OrgTagMatch?, string
-function TagMatch:parse_regex(input)
-  local scope, start = input:match('^(%a*)~"()')
-  if not scope then
-    return nil, input
-  end
-  scope = scope:lower()
-  if scope ~= '' and scope ~= 'tag' and scope ~= 'category' then
-    return nil, input
-  end
-
-  local pos = start
-  while pos <= #input do
-    local char = input:sub(pos, pos)
-    if char == '"' then
-      local pattern = input:sub(start, pos - 1)
-      if not vim.startswith(pattern, [[\C]]) then
-        pattern = [[\c]] .. pattern
-      end
-      local matcher = setmetatable({ regex = vim.regex(pattern), scope = scope ~= '' and scope or nil }, self)
-      return matcher, input:sub(pos + 1)
-    end
-    -- Keep Vim escapes intact, including an escaped quote inside the regexp.
-    pos = pos + (char == '\\' and 2 or 1)
-  end
-  error('Missing closing quote in agenda name regexp', 0)
 end
 
 ---@param input string
@@ -452,9 +456,9 @@ function PropertyMatch:parse(input, agenda_filter)
   local name, operator, string_str, number_str, date_str
   local original_input = input
 
-  name, input = parse_pattern(input, '([^%-%+=<>&]+)[=<>]+')
-  -- A comparison after an OR or inside a title regexp starts a different term.
-  if not name or (agenda_filter and name:find('[|/]')) then
+  -- Stop at an OR or slash before looking for a comparison in the next term.
+  name, input = parse_pattern(input, '([^%-%+=<>&|/]+)[=<>]+')
+  if not name then
     return nil, original_input
   end
   name = name:lower()
@@ -521,6 +525,13 @@ end
 ---@return OrgPropertyMatchOperator, string
 function PropertyMatch:_parse_operator(input)
   return parse_pattern_choice(input, '%=', '%<%>', '%<%=', '%<', '%>%=', '%>') --[[@as OrgPropertyMatchOperator]]
+end
+
+---@param item OrgSearchable
+---@return boolean
+function PropertyRegexMatch:match(item)
+  local value = item.props[self.name]
+  return value ~= nil and self.regex:match_str(tostring(value)) ~= nil
 end
 
 ---Constructs a PropertyNumberMatch

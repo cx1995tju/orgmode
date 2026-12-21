@@ -31,8 +31,9 @@ local AgendaItem = {}
 ---@param headline OrgHeadline
 ---@param date OrgDate date for which item should be rendered
 ---@param index? number
+---@param repeat_count? number Override the configured repeat limit for this view
 ---@return OrgAgendaItem
-function AgendaItem:new(headline_date, headline, date, index)
+function AgendaItem:new(headline_date, headline, date, index, repeat_count)
   local opts = {}
   opts.headline_date = headline_date
   opts.real_date = headline_date
@@ -42,10 +43,9 @@ function AgendaItem:new(headline_date, headline, date, index)
   opts.is_valid = false
   opts.is_today = date:is_today()
   opts.repeats_on_date = false
-  opts.is_same_day = headline_date:is_same(date, 'day')
+  opts.is_same_day = headline_date:is_same_day(date)
   if not opts.is_same_day then
-    local repeat_count = config:get_repeat_count()
-    opts.repeats_on_date = headline_date:repeats_on(date, repeat_count)
+    opts.repeats_on_date = headline_date:repeats_on(date, repeat_count or config:get_repeat_count())
     opts.is_same_day = opts.repeats_on_date
   end
   opts.is_in_date_range = headline_date:is_none() and headline_date:is_in_date_range(date)
@@ -53,7 +53,12 @@ function AgendaItem:new(headline_date, headline, date, index)
   opts.label = ''
   opts.companion = nil
   if opts.repeats_on_date then
-    opts.real_date = opts.headline_date:apply_repeater_until(opts.date)
+    -- The occurrence day is known. Keep its original time and duration.
+    if headline_date:get_repeater():match('%d[dw]') then
+      opts.real_date = headline_date:set({ year = date.year, month = date.month, day = date.day })
+    else
+      opts.real_date = headline_date:apply_repeater_until(date)
+    end
   end
   setmetatable(opts, self)
   self.__index = self

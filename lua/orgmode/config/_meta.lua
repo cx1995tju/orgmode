@@ -76,6 +76,8 @@
 ---@field org_agenda_earlier? OrgMappingValue Default: 'b'
 ---@field org_agenda_goto_today? OrgMappingValue Default: '.'
 ---@field org_agenda_day_view? OrgMappingValue Default: 'vd'
+---@field org_agenda_toggle_deadline_warnings? OrgMappingValue Default: 'vD'
+---@field org_agenda_cycle_repeats? OrgMappingValue Default: 'vr'
 ---@field org_agenda_week_view? OrgMappingValue Default: 'vw'
 ---@field org_agenda_month_view? OrgMappingValue Default: 'vm'
 ---@field org_agenda_year_view? OrgMappingValue Default: 'vy'
@@ -104,7 +106,7 @@
 ---@field org_agenda_refile? OrgMappingValue Default: '<prefix>r'
 ---@field org_agenda_add_note? OrgMappingValue Default: '<prefix>na'
 ---@field org_agenda_open_at_point? OrgMappingValue Default: '<prefix>o'
----@field org_agenda_show_help? OrgMappingValue Default: 'g?'
+---@field org_agenda_show_help? OrgMappingValue Default: { 'h', 'g?' }
 ---
 ---@class OrgMappingsCapture
 ---@field org_capture_finalize? OrgMappingValue Default: '<C-c>'

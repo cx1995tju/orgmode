@@ -142,6 +142,8 @@ local DefaultConfig = {
       org_agenda_earlier = 'b',
       org_agenda_goto_today = '.',
       org_agenda_day_view = 'vd',
+      org_agenda_toggle_deadline_warnings = 'vD',
+      org_agenda_cycle_repeats = 'vr',
       org_agenda_week_view = 'vw',
       org_agenda_month_view = 'vm',
       org_agenda_year_view = 'vy',
@@ -171,7 +173,7 @@ local DefaultConfig = {
       org_agenda_refile = '<prefix>r',
       org_agenda_add_note = '<prefix>na',
       org_agenda_preview = 'K',
-      org_agenda_show_help = 'g?',
+      org_agenda_show_help = { 'h', 'g?' },
     },
     capture = {
       org_capture_finalize = '<C-c>',

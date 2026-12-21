@@ -11,7 +11,12 @@ local utils = require('orgmode.utils')
 local SortingStrategy = require('orgmode.agenda.sorting_strategy')
 local Promise = require('orgmode.utils.promise')
 
----@alias OrgAgendaDay { day: OrgDate, agenda_items: OrgAgendaItem[], category_length: number, label_length: 0 }
+---@class OrgAgendaDay
+---@field day OrgDate
+---@field agenda_items OrgAgendaItem[]
+---@field category_length number
+---@field label_length number
+---@field category? string Shared category displayed in the date heading
 
 ---@class OrgAgendaTypeOpts
 ---@field files OrgFiles
@@ -47,6 +52,8 @@ local Promise = require('orgmode.utils.promise')
 ---@field start_day? string
 ---@field header? string
 ---@field show_clock_report? boolean
+---@field hide_deadline_warnings boolean
+---@field repeat_mode 'Smart'|'All'|'None'
 ---@field clock_report? OrgClockReport
 ---@field clock_report_view? OrgAgendaView
 ---@field sorting_strategy? OrgAgendaSortingStrategy[]
@@ -72,6 +79,8 @@ function OrgAgendaType:new(opts)
     to = nil,
     clock_report = nil,
     show_clock_report = opts.show_clock_report or false,
+    hide_deadline_warnings = false,
+    repeat_mode = 'Smart',
     start_on_weekday = utils.if_nil(opts.start_on_weekday, config.org_agenda_start_on_weekday),
     start_day = utils.if_nil(opts.start_day, config.org_agenda_start_day),
     agenda_files = opts.agenda_files,
@@ -248,7 +257,9 @@ function OrgAgendaType:render(bufnr, current_line)
 
   local agendaView = AgendaView:new({ bufnr = self.bufnr, highlighter = self.highlighter })
   agendaView:add_line(AgendaLine:single_token({
-    content = self:_get_title(),
+    content = self:_get_title()
+      .. ' [Repeats: ' .. self.repeat_mode .. ']'
+      .. (self.hide_deadline_warnings and ' [Deadline warnings hidden]' or ''),
     hl_group = '@org.agenda.header',
   }))
 
@@ -261,7 +272,7 @@ function OrgAgendaType:render(bufnr, current_line)
     local is_weekend = agenda_day.day:is_weekend()
     local add_highlight = is_today or is_weekend
 
-    agendaView:add_line(AgendaLine:single_token({
+    local day_line = AgendaLine:single_token({
       content = self:_format_day(agenda_day.day),
       hl_group = add_highlight
           and ((is_today and is_weekend) and '@org.agenda.weekend.today' or (is_today and '@org.agenda.today') or '@org.agenda.weekend')
@@ -271,14 +282,21 @@ function OrgAgendaType:render(bufnr, current_line)
         agenda_day = agenda_day.day,
         depth = 0,
       },
-    }))
+    })
+    if agenda_day.category then
+      day_line:add_token(AgendaLineToken:new({
+        content = ' ·  ' .. agenda_day.category,
+        hl_group = '@org.agenda.calendar.category',
+      }))
+    end
+    agendaView:add_line(day_line)
 
     for _, agenda_item in ipairs(agenda_day.agenda_items) do
       -- If there is an index value, this is an AgendaItem instance
       if agenda_item.index then
         agendaView:add_line(self:_build_line(agenda_item, agenda_day))
       else
-        agendaView:add_line(self:_build_time_grid_line(agenda_item, agenda_day))
+        agendaView:add_line(self:_build_time_grid_line(agenda_item))
       end
     end
     ::continue::
@@ -335,9 +353,8 @@ function OrgAgendaType:render(bufnr, current_line)
 end
 
 ---@param grid_line { real_date: OrgDate, is_same_day: boolean, is_now: boolean, is_placeholder?: boolean, hl_group?: string }
----@param agenda_day OrgAgendaDay
 ---@return OrgAgendaLine
-function OrgAgendaType:_build_time_grid_line(grid_line, agenda_day)
+function OrgAgendaType:_build_time_grid_line(grid_line)
   local line = AgendaLine:new({
     hl_group = grid_line.hl_group or '@org.agenda.time_grid',
     metadata = {
@@ -346,19 +363,10 @@ function OrgAgendaType:_build_time_grid_line(grid_line, agenda_day)
     },
   })
 
+  local time = '  ' .. grid_line.real_date:format_time() .. ' ' .. config.org_agenda_time_grid.time_separator
   line:add_token(AgendaLineToken:new({
-    content = '  ' .. utils.pad_right(' ', agenda_day.category_length),
+    content = grid_line.is_placeholder and (' '):rep(vim.api.nvim_strwidth(time)) or time,
   }))
-  if grid_line.is_placeholder then
-    line:add_token(AgendaLineToken:new({
-      -- Replace hh:mm ....... with spaces to keep alignment
-      content = (' '):rep(5 + vim.api.nvim_strwidth(config.org_agenda_time_grid.time_separator) + 1),
-    }))
-  else
-    line:add_token(AgendaLineToken:new({
-      content = grid_line.real_date:format_time() .. ' ' .. config.org_agenda_time_grid.time_separator,
-    }))
-  end
   line:add_token(AgendaLineToken:new({
     content = grid_line.is_now and config.org_agenda_current_time_string or config.org_agenda_time_grid.time_label,
   }))
@@ -520,12 +528,23 @@ function OrgAgendaType:_build_line(agenda_item, metadata)
       label_length = metadata.label_length,
     },
   })
-  line:add_token(AgendaLineToken:new({
-    content = '  ' .. utils.pad_right(('%s:'):format(headline:get_category()), metadata.category_length),
-  }))
-  line:add_token(AgendaLineToken:new({
-    content = utils.pad_right(agenda_item.label, metadata.label_length),
-  }))
+  -- The token separator supplies the second space of indentation.
+  line:add_token(AgendaLineToken:new({ content = ' ' }))
+  if metadata.label_length > 0 then
+    local label = vim.trim(agenda_item.label)
+    line:add_token(AgendaLineToken:new({
+      content = utils.pad_right(label, metadata.label_length + 1),
+      hl_group = label ~= '' and not item_hl_group and '@org.agenda.time' or nil,
+      trim_for_hl = true,
+    }))
+  end
+  if metadata.category_length > 0 then
+    line:add_token(AgendaLineToken:new({
+      content = utils.pad_right(headline:get_category(), metadata.category_length + 1),
+      hl_group = '@org.agenda.calendar.category',
+      trim_for_hl = true,
+    }))
+  end
   local todo = headline:get_todo()
   if todo then
     local todo_hl_group = agenda_item:get_todo_hlgroup()
@@ -561,9 +580,81 @@ end
 ---@param agenda_line OrgAgendaLine
 ---@param headline OrgHeadline
 function OrgAgendaType:rerender_agenda_line(agenda_line, headline)
-  agenda_line.metadata.agenda_item:set_headline(headline)
-  local line = self:_build_line(agenda_line.metadata.agenda_item, agenda_line.metadata)
-  self.view:replace_line(agenda_line, line)
+  -- An edit to the headline applies to every time slot in this view.
+  for _, row in ipairs(self:get_lines()) do
+    if row.headline == agenda_line.headline and row.metadata.agenda_item then
+      row.metadata.agenda_item:set_headline(headline)
+      self.view:replace_line(row, self:_build_line(row.metadata.agenda_item, row.metadata))
+    end
+  end
+end
+
+-- Only pair planning labels. Each ordinary timestamp is its own calendar entry.
+---@param items OrgAgendaItem[]
+---@param planning_rows table<OrgHeadline, number>
+---@param item OrgAgendaItem
+local function add_item(items, planning_rows, item)
+  if not item.headline_date:is_planning_date() then
+    table.insert(items, item)
+    return
+  end
+
+  local row = planning_rows[item.headline]
+  local previous = items[row]
+  if not previous then
+    table.insert(items, item)
+    planning_rows[item.headline] = #items
+    return
+  end
+
+  -- Keep a timed appointment in its chronological position, even when paired
+  -- with a deadline reminder. Two timed appointments need separate rows.
+  local timed = item.is_same_day and item.real_date:has_time()
+  local previous_timed = previous.is_same_day and previous.real_date:has_time()
+  if timed and previous_timed then
+    table.insert(items, item)
+  elseif timed or (not previous_timed and item.headline_date:is_deadline()) then
+    item:set_companion(previous)
+    items[row] = item
+  else
+    previous:set_companion(item)
+  end
+end
+
+---@param day OrgAgendaDay
+local function measure_columns(day)
+  for i, item in ipairs(day.agenda_items) do
+    local category = item.headline:get_category()
+    if i == 1 then
+      day.category = category
+    elseif day.category ~= category then
+      day.category = nil
+    end
+    day.category_length = math.max(day.category_length, vim.api.nvim_strwidth(category))
+    day.label_length = math.max(day.label_length, vim.api.nvim_strwidth(vim.trim(item.label)))
+  end
+  if day.category then
+    day.category_length = 0
+  end
+end
+
+-- Compute the visible periods once per render, including for numeric spans.
+local function repeat_windows(days, start_on_weekday)
+  local windows = {}
+  local today = Date.today()
+  if days > 1 then
+    windows['1d'] = { from = today.timestamp, to = today:add({ day = 1 }).timestamp }
+  end
+  if days > 7 then
+    local start = today:subtract({ day = (today:get_isoweekday() - (start_on_weekday or 1)) % 7 })
+    windows['1w'] = { from = start.timestamp, to = start:add({ week = 1 }).timestamp }
+    windows['7d'] = windows['1w']
+  end
+  if days > 31 then
+    local start = today:start_of('month')
+    windows['1m'] = { from = start.timestamp, to = start:add({ month = 1 }).timestamp }
+  end
+  return windows
 end
 
 ---@return OrgAgendaDay[]
@@ -572,79 +663,74 @@ function OrgAgendaType:_get_agenda_days()
   local agenda_days = {}
 
   local headline_dates = {}
+  local windows = self.repeat_mode == 'Smart' and repeat_windows(#dates, self.start_on_weekday) or {}
+  local repeat_count = self.repeat_mode == 'All' and math.huge or nil
+  local function collect(headline)
+    for _, date in ipairs(headline:get_valid_dates_for_agenda()) do
+      local repeater = date:get_repeater()
+      if not repeater or self.repeat_mode ~= 'None' then
+        -- +, ++ and .+ differ on completion, not in the calendar.
+        local interval = repeater and repeater:match('%d+%a')
+        table.insert(headline_dates, { headline_date = date, headline = headline, window = windows[interval] })
+      end
+    end
+  end
+
   local index = self.files.index
   if index and index.data then
     for _, headline in ipairs(index:get_all_headlines()) do
       if not headline:is_archived() then
-        for _, headline_date in ipairs(headline:get_valid_dates_for_agenda()) do
-          table.insert(headline_dates, {
-            headline_date = headline_date,
-            headline = headline,
-          })
-        end
+        collect(headline)
       end
     end
   else
     for _, orgfile in ipairs(self.files:all()) do
       for _, headline in ipairs(orgfile:get_opened_headlines()) do
-        for _, headline_date in ipairs(headline:get_valid_dates_for_agenda()) do
-          table.insert(headline_dates, {
-            headline_date = headline_date,
-            headline = headline,
-          })
-        end
+        collect(headline)
       end
     end
   end
 
-  local headlines = {}
   for _, day in ipairs(dates) do
     local date = { day = day, agenda_items = {}, category_length = 0, label_length = 0 }
 
-    -- Track seen headlines per day to merge DEADLINE + SCHEDULED entries
-    local seen_headlines = {}
+    local planning_rows = {}
+    local hide_warnings = self.hide_deadline_warnings and day:is_today()
     for index, item in ipairs(headline_dates) do
-      local headline = item.headline
-      local agenda_item = AgendaItem:new(item.headline_date, headline, day, index)
-      if agenda_item.is_valid and self:_matches_filters(headline) then
-        local existing = seen_headlines[headline]
-        if existing then
-          -- Merge: two valid agenda items for the same headline on the same day.
-          -- Prefer deadline item as primary (more actionable), scheduled as companion.
-          if existing.headline_date:is_scheduled() and agenda_item.headline_date:is_deadline() then
-            -- Swap: make the deadline item primary, existing scheduled becomes companion
-            agenda_item:set_companion(existing)
-            seen_headlines[headline] = agenda_item
-            -- Replace the existing item in agenda_items
-            for i, ai in ipairs(date.agenda_items) do
-              if ai == existing then
-                date.agenda_items[i] = agenda_item
-                break
-              end
-            end
-          else
-            existing:set_companion(agenda_item)
-          end
-          date.label_length = math.max(date.label_length, vim.api.nvim_strwidth(seen_headlines[headline].label))
-        else
-          seen_headlines[headline] = agenda_item
-          table.insert(headlines, headline)
-          table.insert(date.agenda_items, agenda_item)
-          date.category_length = math.max(date.category_length, vim.api.nvim_strwidth(headline:get_category()))
-          date.label_length = math.max(date.label_length, vim.api.nvim_strwidth(agenda_item.label))
-        end
+      -- Skip hidden occurrences before expanding potentially long repeat chains.
+      if item.window and (day.timestamp < item.window.from or day.timestamp >= item.window.to) then
+        goto continue
       end
+      -- Skip the advance reminder before merging it with today's scheduled item.
+      if hide_warnings and item.headline_date:is_deadline() and item.headline_date:is_after(day, 'day') then
+        goto continue
+      end
+      local headline = item.headline
+      local agenda_item = AgendaItem:new(item.headline_date, headline, day, index, repeat_count)
+      if agenda_item.is_valid and self:_matches_filters(headline) then
+        add_item(date.agenda_items, planning_rows, agenda_item)
+      end
+      ::continue::
     end
 
+    measure_columns(date)
     vim.list_extend(date.agenda_items, self:_prepare_grid_lines(dates, date))
     date.agenda_items = self:_sort(date.agenda_items)
-    date.category_length = math.max(11, date.category_length + 1)
-    date.label_length = math.min(11, date.label_length)
 
     table.insert(agenda_days, date)
   end
 
   return agenda_days
+end
+
+function OrgAgendaType:toggle_deadline_warnings()
+  self.hide_deadline_warnings = not self.hide_deadline_warnings
+end
+
+local next_repeat_mode = { Smart = 'All', All = 'None', None = 'Smart' }
+
+function OrgAgendaType:cycle_repeats()
+  self.repeat_mode = next_repeat_mode[self.repeat_mode]
 end
 
 function OrgAgendaType:toggle_clock_report()
@@ -704,7 +790,7 @@ function OrgAgendaType:_get_title()
 end
 
 function OrgAgendaType:_format_day(day)
-  return string.format('%-10s %s', day:format('%A'), day:format('%d %B %Y'))
+  return day:format('%A %d %B %Y')
 end
 
 ---@private
