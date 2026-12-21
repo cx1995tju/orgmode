@@ -111,6 +111,12 @@ return {
       'agenda.set_schedule',
       { opts = { desc = 'org schedule', help_desc = 'Insert/Update scheduled date on current headline' } }
     ),
+    org_agenda_cycle_grouping = m.action('agenda.cycle_grouping', {
+      opts = {
+        desc = 'org cycle agenda grouping',
+        help_desc = 'Cycle grouping by category, directory or none',
+      },
+    }),
     org_agenda_filter = m.action('agenda.filter', {
       opts = {
         desc = 'org filter',

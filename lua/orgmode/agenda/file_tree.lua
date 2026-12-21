@@ -1,6 +1,7 @@
 -- Build the directory tree from the paths of matched headlines.
 ---@param roots OrgHeadline[] Already ordered by the agenda sorting strategy
-local function build_file_tree(roots)
+---@param include_single? boolean Keep the directory even for a single matching file
+local function build_file_tree(roots, include_single)
   local files, by_filename = {}, {}
   for _, headline in ipairs(roots) do
     local filename = rawget(headline, '_filename') or headline.file.filename
@@ -12,7 +13,7 @@ local function build_file_tree(roots)
     end
     table.insert(file.roots, headline)
   end
-  if #files == 1 then
+  if #files == 1 and not include_single then
     if files[1].name == 'index.org' then
       return { children = {}, index_file = files[1] }
     end
@@ -36,6 +37,7 @@ local function build_file_tree(roots)
 
   for _, file in ipairs(files) do
     local parent = directory(vim.fs.dirname(file.filename))
+    parent.has_files = true
     if file.name == 'index.org' then
       parent.index_file = file
     else

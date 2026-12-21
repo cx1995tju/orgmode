@@ -167,6 +167,7 @@ local DefaultConfig = {
       org_agenda_deadline = '<prefix>id',
       org_agenda_schedule = '<prefix>is',
       org_agenda_filter = '/',
+      org_agenda_cycle_grouping = 'vg',
       org_agenda_refile = '<prefix>r',
       org_agenda_add_note = '<prefix>na',
       org_agenda_preview = 'K',

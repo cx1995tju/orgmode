@@ -1385,8 +1385,11 @@ There are only 2 global mappings that are accessible from everywhere.
 - Mapped to: =<Leader>oa=
 Open the agenda menu. Press =a= for the calendar agenda, which shows dated
 entries over the configured =org_agenda_span=. Press =A= for NEXT and ACTIVE.
+Press =t= for NEXT, ACTIVE, WATCH and SOMEDAY. Press =T= or run =:Org agenda T=
+to show all unfinished states in =org_todo_keywords=. Archived headlines are excluded.
 Press =O= for Opportunities, filtered by [[#org_agenda_opportunity_tags][org_agenda_opportunity_tags]].
-In the list views, each category appears once as a top-level heading and
+Press =vg= in a list to [[#org_agenda_cycle_grouping][cycle grouping]].
+By default, each category appears once as a top-level heading and
 collects matching entries from all agenda files. Category names match regardless
 of case. Within a category, each headline appears under its nearest visible
 ancestor from the same file and category. A subtree can set its own =CATEGORY=
@@ -1656,6 +1659,24 @@ Refile current headline to a destination org-file. Same as [[#org_refile][org_re
 :END:
 - Mapped to: =<Leader>ona=
 Add note to the current headline
+
+**** org_agenda_cycle_grouping
+:PROPERTIES:
+:CUSTOM_ID: org_agenda_cycle_grouping
+:END:
+- Mapped to: =vg=
+
+Press =vg= repeatedly in an agenda list to cycle through three layouts.
+
+- Category groups matching entries by category across files.
+- Directory groups files by folder and keeps parent and child headlines
+  together across category changes. Each =index.org= represents its folder.
+- Flat shows matching entries without group headings or indentation.
+  Files matching =#+FILETAGS:= still appear as =[FILE]= entries.
+
+Switching keeps the filter and selected headline and opens the new layout
+fully expanded. Refreshing keeps the layout. Opening another list starts
+in Category. The calendar stays grouped by date.
 
 **** org_agenda_filter
 :PROPERTIES:
@@ -3153,6 +3174,7 @@ a Agenda (calendar)
 n NEXT
 A NEXT, ACTIVE
 t NEXT, ACTIVE, WATCH, SOMEDAY
+T All TODOs
 W WARNING
 O Opportunities
 M Match

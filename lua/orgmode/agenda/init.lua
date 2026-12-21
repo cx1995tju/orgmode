@@ -545,6 +545,42 @@ function Agenda:goto_item()
   utils.goto_file_line(filename, line)
 end
 
+local next_grouping = { category = 'directory', directory = 'none', none = 'category' }
+
+-- Use source locations to keep the selection across a re-render. Indexed
+-- headlines already have a line number, so this doesn't load their files.
+local function source_line(headline)
+  if rawget(headline, 'is_file_level') then
+    return 0
+  end
+  local data = rawget(headline, '_data')
+  return data and data.line or headline.headline:start() + 1
+end
+
+function Agenda:cycle_grouping()
+  local headline, _, view = self:_get_headline()
+  if not view or not view.grouping then
+    return
+  end
+  local filename = headline and headline.file.filename
+  local row = headline and source_line(headline)
+  view.grouping = next_grouping[view.grouping]
+  self._folds = nil
+  self:render()
+
+  local target = view.view.start_line
+  if headline then
+    for _, line in ipairs(view:get_lines()) do
+      local item = line.headline
+      if item and (rawget(item, '_filename') or item.file.filename) == filename and source_line(item) == row then
+        target = line.line_nr
+        break
+      end
+    end
+  end
+  vim.api.nvim_win_set_cursor(0, { target, 0 })
+end
+
 function Agenda:filter()
   self.filters:parse_available_filters(self.views)
   return Input.open('Filter [name, ~"name regexp", /title regexp/]: ', self.filters.value, function(arg_lead)

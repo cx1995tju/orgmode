@@ -27,6 +27,7 @@ local Promise = require('orgmode.utils.promise')
 ---@field id? string
 
 ---@class OrgAgendaTodosType:OrgAgendaViewType
+---@field grouping 'category'|'directory'|'none'
 ---@field _file_headline_matches? fun(self: OrgAgendaTodosType, entry: OrgFileHeadline|OrgIndexedFileHeadline): boolean
 ---@field requires_file_contents? boolean
 ---@field files OrgFiles
@@ -50,6 +51,7 @@ OrgAgendaTodosType.__index = OrgAgendaTodosType
 ---@param opts OrgAgendaTodosTypeOpts
 function OrgAgendaTodosType:new(opts)
   local this = setmetatable({
+    grouping = 'category',
     files = opts.files,
     highlighter = opts.highlighter,
     agenda_filter = opts.agenda_filter,
@@ -107,21 +109,39 @@ function OrgAgendaTodosType:_get_header()
   return 'Global list of TODO items of type: ALL'
 end
 
+local function group_by_category(roots)
+  local groups, by_category = {}, {}
+  for _, root in ipairs(roots) do
+    local name = root:get_category()
+    local category = vim.fn.tolower(name)
+    local group = by_category[category]
+    if not group then
+      group = { name = name, roots = {} }
+      by_category[category] = group
+      table.insert(groups, group)
+    end
+    table.insert(group.roots, root)
+  end
+  return groups
+end
+
+local grouping_suffix = { category = '', directory = ' [Directory]', none = ' [Flat]' }
+
 ---@param bufnr? number
 function OrgAgendaTodosType:render(bufnr)
   self.bufnr = bufnr or 0
-  local groups, children = self:_get_headlines()
+  local roots, children = self:_get_headlines()
   local agendaView = AgendaView:new({ bufnr = self.bufnr, highlighter = self.highlighter })
 
   -- If custom view and no headlines, return empty view
   -- Works only for custom agenda views (has id)
-  if self.id and config.org_agenda_hide_empty_blocks and #groups == 0 then
+  if self.id and config.org_agenda_hide_empty_blocks and #roots == 0 then
     self.view = agendaView:render()
     return self.view
   end
 
   agendaView:add_line(AgendaLine:single_token({
-    content = self:_get_header(),
+    content = self:_get_header() .. grouping_suffix[self.grouping],
     hl_group = '@org.agenda.header',
   }))
   if self.subheader then
@@ -155,24 +175,38 @@ function OrgAgendaTodosType:render(bufnr)
     end
   end
   local function add_directory(dir, label, depth)
-    local index = dir.index_file
-    add_path(label, depth, index and index.roots, index and index.filename)
+    if label then
+      local index = dir.index_file
+      add_path(label, depth, index and index.roots, index and index.filename)
+      depth = depth + 1
+    end
     for _, child in ipairs(dir.children) do
       if child.roots then
-        add_path(child.name, depth + 1, child.roots, child.filename)
+        add_path(child.name, depth, child.roots, child.filename)
       else
-        add_directory(child, child.name:gsub('/$', '') .. '/', depth + 1)
+        add_directory(child, child.name:gsub('/$', '') .. '/', depth)
       end
     end
   end
-  for _, group in ipairs(groups) do
-    local tree = build_file_tree(group.roots)
-    local label = group.name .. ':'
-    if tree then
-      add_directory(tree, label, 0)
-    else
-      add_path(label, 0)
-      add_lines(group.roots, 1)
+  if self.grouping == 'none' then
+    for _, headline in ipairs(roots) do
+      agendaView:add_line(self:_build_line(headline, {}))
+    end
+  elseif self.grouping == 'directory' then
+    local tree = build_file_tree(roots, true)
+    -- Omit the common prefix unless the directory has matching files of its own.
+    local label = tree.has_files and (tree.name or ''):gsub('/$', '') .. '/'
+    add_directory(tree, label, 0)
+  else
+    for _, group in ipairs(group_by_category(roots)) do
+      local tree = build_file_tree(group.roots)
+      local label = group.name .. ':'
+      if tree then
+        add_directory(tree, label, 0)
+      else
+        add_path(label, 0)
+        add_lines(group.roots, 1)
+      end
     end
   end
 
@@ -192,13 +226,13 @@ function OrgAgendaTodosType:_build_line(headline, metadata)
   })
 
   local is_file_level = rawget(headline, 'is_file_level') == true
-  local is_category = metadata.depth == 0
-  if not is_category then
+  local is_root = metadata.depth == 0
+  if metadata.depth and not is_root then
     -- The token separator supplies the second space of the initial indent.
     line:add_token(AgendaLineToken:new({ content = string.rep(' ', 2 * metadata.depth - 1) }))
-    if is_file_level then
-      line:add_token(AgendaLineToken:new({ content = '[FILE]', hl_group = '@org.agenda.category' }))
-    end
+  end
+  if is_file_level and not is_root then
+    line:add_token(AgendaLineToken:new({ content = '[FILE]', hl_group = '@org.agenda.category' }))
   end
 
   local todo, _, todo_type = headline:get_todo()
@@ -217,8 +251,10 @@ function OrgAgendaTodosType:_build_line(headline, metadata)
   end
 
   local title = headline:get_title()
-  if is_category then
+  if is_root then
     title = metadata.file_label
+  elseif is_file_level and self.grouping == 'none' and (title == 'index' or title == 'index.org') then
+    title = vim.fs.basename(vim.fs.dirname(headline.file.filename)) .. '/'
   elseif is_file_level and metadata.file_label then
     local filename = vim.fs.basename(headline.file.filename)
     local stem = filename:gsub('%.org$', '')
@@ -226,7 +262,7 @@ function OrgAgendaTodosType:_build_line(headline, metadata)
   end
   line:add_token(AgendaLineToken:new({
     content = title,
-    hl_group = is_category and '@org.agenda.category' or nil,
+    hl_group = is_root and '@org.agenda.category' or nil,
     add_markup_to_headline = (rawget(headline, '_data') == nil and not is_file_level) and headline or nil,
   }))
 
@@ -271,14 +307,19 @@ function OrgAgendaTodosType:get_file_headlines(file)
   return file:get_headlines()
 end
 
----@return {name: string, roots: OrgHeadline[]}[] groups, table<OrgHeadline, OrgHeadline[]> children
+---@return OrgHeadline[] roots, table<OrgHeadline, OrgHeadline[]> children
 function OrgAgendaTodosType:_get_headlines()
   local items = {}
   local children = {}
   local outline = {}
 
   local function add(headline, parent)
-    local category = vim.fn.tolower(headline:get_category())
+    -- Outside category mode, category overrides neither split a subtree
+    -- nor affect its order through category-up or category-down.
+    local category = self.grouping == 'category' and vim.fn.tolower(headline:get_category()) or ''
+    if self.grouping == 'none' then
+      parent = nil
+    end
     outline[headline] = { category = category, parent = parent }
     while parent and outline[parent].category ~= category do
       parent = outline[parent].parent
@@ -349,21 +390,11 @@ function OrgAgendaTodosType:_get_headlines()
     end
   end
 
-  local groups, by_category = {}, {}
-  for _, root in ipairs(self:_sort(items, outline)) do
-    local category = outline[root].category
-    local group = by_category[category]
-    if not group then
-      group = { name = root:get_category(), roots = {} }
-      by_category[category] = group
-      table.insert(groups, group)
-    end
-    table.insert(group.roots, root)
-  end
+  self:_sort(items, outline)
   for _, siblings in pairs(children) do
     self:_sort(siblings, outline)
   end
-  return groups, children
+  return items, children
 end
 
 ---@param headline OrgHeadline|OrgIndexedHeadline

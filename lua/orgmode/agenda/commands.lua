@@ -9,6 +9,7 @@ return {
   states('n', 'NEXT'),
   states('A', 'NEXT', 'ACTIVE'),
   states('t', 'NEXT', 'ACTIVE', 'WATCH', 'SOMEDAY'),
+  { key = 'T', label = 'All TODOs', view = 'todo', opts = { header = 'All TODOs' } },
   { key = 'W', label = 'WARNING', view = 'tags', opts = { match_query = 'warning|WARNING', header = 'WARNING' } },
   { key = 'O', label = 'Opportunities', view = 'opportunities' },
   { key = 'M', label = 'Match', view = 'tags' },

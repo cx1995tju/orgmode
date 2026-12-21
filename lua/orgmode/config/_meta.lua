@@ -100,6 +100,7 @@
 ---@field org_agenda_deadline? OrgMappingValue Default: '<prefix>id'
 ---@field org_agenda_schedule? OrgMappingValue Default: '<prefix>is'
 ---@field org_agenda_filter? OrgMappingValue Default: '/'
+---@field org_agenda_cycle_grouping? OrgMappingValue Default: 'vg'
 ---@field org_agenda_refile? OrgMappingValue Default: '<prefix>r'
 ---@field org_agenda_add_note? OrgMappingValue Default: '<prefix>na'
 ---@field org_agenda_open_at_point? OrgMappingValue Default: '<prefix>o'
