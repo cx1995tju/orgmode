@@ -188,51 +188,51 @@ return {
   org = {
     org_refile = m.action(
       'capture.refile_headline_to_destination',
-      { opts = { desc = 'org refile', help_desc = 'Refile headline to specific destination' } }
+      { opts = { desc = 'org refile', help_desc = 'Refile subtree' } }
     ),
     org_timestamp_up_day = m.action(
       'org_mappings.timestamp_up_day',
-      { opts = { desc = 'org increase timestamp (day)', help_desc = 'Increase timestamp by one day' } }
+      { opts = { desc = 'org increase timestamp (day)', help_desc = 'Move date forward one day' } }
     ),
     org_timestamp_down_day = m.action(
       'org_mappings.timestamp_down_day',
-      { opts = { desc = 'org decrease timestamp (day)', help_desc = 'Decrease timestamp by one day' } }
+      { opts = { desc = 'org decrease timestamp (day)', help_desc = 'Move date back one day' } }
     ),
     org_timestamp_up = m.action('org_mappings.timestamp_up', {
       opts = {
         desc = 'org increase timestamp',
-        help_desc = 'Increase date part under cursor (year/month/day/hour/minute/repeater/active|inactive)',
+        help_desc = 'Increase field at cursor',
       },
     }),
     org_timestamp_down = m.action('org_mappings.timestamp_down', {
       opts = {
         desc = 'org decrease timestamp',
-        help_desc = 'Decrease date part under cursor (year/month/day/hour/minute/repeater/active|inactive)',
+        help_desc = 'Decrease field at cursor',
       },
     }),
     org_change_date = m.action(
       'org_mappings.change_date',
-      { opts = { desc = 'org change date', help_desc = 'Change date under cursor via calendar popup' } }
+      { opts = { desc = 'org change date', help_desc = 'Pick date in calendar' } }
     ),
     org_todo = m.action(
       'org_mappings.todo_next_state',
-      { opts = { desc = 'org next todo state', help_desc = 'Forward change TODO state of current headline' } }
+      { opts = { desc = 'org next todo state', help_desc = 'Next TODO state' } }
     ),
     org_todo_prev = m.action(
       'org_mappings.todo_prev_state',
-      { opts = { desc = 'org prev todo state', help_desc = 'Backward change TODO state of current headline' } }
+      { opts = { desc = 'org prev todo state', help_desc = 'Previous TODO state' } }
     ),
     org_priority = m.action(
       'org_mappings.set_priority',
-      { opts = { desc = 'org cycle priority', help_desc = 'Change the priority of the current headline' } }
+      { opts = { desc = 'org cycle priority', help_desc = 'Set priority' } }
     ),
     org_priority_up = m.action(
       'org_mappings.priority_up',
-      { opts = { desc = 'org increase priority', help_desc = 'Increase priority of headline' } }
+      { opts = { desc = 'org increase priority', help_desc = 'Raise priority' } }
     ),
     org_priority_down = m.action(
       'org_mappings.priority_down',
-      { opts = { desc = 'org decrease priority', help_desc = 'Decrease priority of headline' } }
+      { opts = { desc = 'org decrease priority', help_desc = 'Lower priority' } }
     ),
     org_toggle_checkbox = m.action(
       'org_mappings.toggle_checkbox',
@@ -240,40 +240,40 @@ return {
     ),
     org_toggle_heading = m.action(
       'org_mappings.toggle_heading',
-      { opts = { desc = 'org toggle headline', help_desc = 'Toggle current line to headline and vice versa' } }
+      { opts = { desc = 'org toggle headline', help_desc = 'Toggle heading' } }
     ),
     org_open_at_point = m.action(
       'org_mappings.open_at_point',
-      { opts = { desc = 'org open', help_desc = 'Open hyperlink or date under cursor' } }
+      { opts = { desc = 'org open', help_desc = 'Open link or date' } }
     ),
     org_open_pdf = m.action(
       'org_mappings.open_pdf',
-      { opts = { desc = 'org open pdf', help_desc = 'Open the PDF/page in the :PDF:/:PAGE: properties of the current headline' } }
+      { opts = { desc = 'org open pdf', help_desc = 'Open PDF at saved page' } }
     ),
     org_edit_special = m.action(
       'org_mappings.edit_special',
-      { opts = { desc = 'org edit special', help_desc = 'Edit the source block under the cursor in another buffer' } }
+      { opts = { desc = 'org edit special', help_desc = 'Edit source block' } }
     ),
     org_add_note = m.action(
       'org_mappings.add_note',
-      { opts = { desc = 'org add note', help_desc = 'Add a note to the current headline' } }
+      { opts = { desc = 'org add note', help_desc = 'Add note' } }
     ),
-    org_cycle = m.action('org_mappings.cycle', { opts = { desc = 'org toggle fold', help_desc = 'Toggle folding' } }),
+    org_cycle = m.action('org_mappings.cycle', { opts = { desc = 'org toggle fold', help_desc = 'Cycle local folds' } }),
     org_global_cycle = m.action(
       'org_mappings.global_cycle',
-      { opts = { desc = 'org toggle fold (whole file)', help_desc = 'Toggle folding (whole file)' } }
+      { opts = { desc = 'org toggle fold (whole file)', help_desc = 'Cycle all folds' } }
     ),
     org_archive_subtree = m.action(
       'org_mappings.archive',
-      { opts = { desc = 'org archive subtree', help_desc = 'Archive subtree to archive file' } }
+      { opts = { desc = 'org archive subtree', help_desc = 'Archive subtree' } }
     ),
     org_set_tags_command = m.action(
       'org_mappings.set_tags',
-      { opts = { desc = 'org set tags', help_desc = 'Change tags of current headline' } }
+      { opts = { desc = 'org set tags', help_desc = 'Edit tags' } }
     ),
     org_toggle_archive_tag = m.action(
       'org_mappings.toggle_archive_tag',
-      { opts = { desc = 'org toggle archive tag', help_desc = 'Toggle "ARCHIVE" tag on current headline' } }
+      { opts = { desc = 'org toggle archive tag', help_desc = 'Toggle ARCHIVE tag' } }
     ),
     org_do_promote = m.action(
       'org_mappings.do_promote',
@@ -293,17 +293,17 @@ return {
     ),
     org_meta_return = m.action(
       'org_mappings.meta_return',
-      { opts = { desc = 'org meta return', help_desc = 'Add headline, list item or checkbox (context aware)' } }
+      { opts = { desc = 'org meta return', help_desc = 'New heading or list item' } }
     ),
     org_insert_heading_respect_content = m.action('org_mappings.insert_heading_respect_content', {
-      opts = { desc = 'org insert headline (respect content)', help_desc = 'Add new headline after current subtree' },
+      opts = { desc = 'org insert headline (respect content)', help_desc = 'New heading after subtree' },
     }),
     org_insert_todo_heading = m.action(
       'org_mappings.insert_todo_heading',
-      { opts = { desc = 'org insert todo', help_desc = 'Add new TODO headline on line right after current line' } }
+      { opts = { desc = 'org insert todo', help_desc = 'New TODO below' } }
     ),
     org_insert_todo_heading_respect_content = m.action('org_mappings.insert_todo_heading_respect_content', {
-      opts = { desc = 'org insert todo (respect content)', help_desc = 'Add new TODO headline after current subtree' },
+      opts = { desc = 'org insert todo (respect content)', help_desc = 'New TODO after subtree' },
     }),
     org_move_subtree_up = m.action(
       'org_mappings.move_subtree_up',
@@ -314,81 +314,84 @@ return {
       { opts = { desc = 'org move subtree down', help_desc = 'Move subtree down' } }
     ),
     org_export = m.action('org_mappings.export', { opts = { desc = 'org export', help_desc = 'Open export options' } }),
-    org_return = m.action('org_mappings.org_return', { modes = { 'i' }, opts = { desc = 'org return' } }),
+    org_return = m.action('org_mappings.org_return', {
+      modes = { 'i' },
+      opts = { desc = 'org return', help_desc = 'Return in Insert mode' },
+    }),
     org_next_visible_heading = m.action('org_mappings.next_visible_heading', {
       modes = { 'n', 'x' },
-      opts = { desc = 'org next visible headline', help_desc = 'Go to next headline (any level)' },
+      opts = { desc = 'org next visible headline', help_desc = 'Next visible heading' },
     }),
     org_previous_visible_heading = m.action('org_mappings.previous_visible_heading', {
       modes = { 'n', 'x' },
-      opts = { desc = 'org prev visible headline', help_desc = 'Go to previous headline (any level)' },
+      opts = { desc = 'org prev visible headline', help_desc = 'Previous visible heading' },
     }),
     org_forward_heading_same_level = m.action(
       'org_mappings.forward_heading_same_level',
-      { opts = { desc = 'org next headline (same level)', help_desc = 'Go to next headline at the same level' } }
+      { opts = { desc = 'org next headline (same level)', help_desc = 'Next sibling' } }
     ),
     org_backward_heading_same_level = m.action(
       'org_mappings.backward_heading_same_level',
-      { opts = { desc = 'org prev headline (same level)', help_desc = 'Go to previous headline at the same level' } }
+      { opts = { desc = 'org prev headline (same level)', help_desc = 'Previous sibling' } }
     ),
     outline_up_heading = m.action(
       'org_mappings.outline_up_heading',
-      { opts = { desc = 'org goto parent headline', help_desc = 'Go to parent headline' } }
+      { opts = { desc = 'org goto parent headline', help_desc = 'Parent heading' } }
     ),
     org_deadline = m.action(
       'org_mappings.org_deadline',
-      { opts = { desc = 'org deadline', help_desc = 'Insert/Update deadline date' } }
+      { opts = { desc = 'org deadline', help_desc = 'Set deadline' } }
     ),
     org_schedule = m.action(
       'org_mappings.org_schedule',
-      { opts = { desc = 'org schedule', help_desc = 'Insert/Update scheduled date' } }
+      { opts = { desc = 'org schedule', help_desc = 'Schedule task' } }
     ),
     org_time_stamp = m.action(
       'org_mappings.org_time_stamp',
-      { opts = { desc = 'org timestamp', help_desc = 'Insert date under cursor' } }
+      { opts = { desc = 'org timestamp', help_desc = 'Insert active timestamp' } }
     ),
     org_time_stamp_inactive = m.action('org_mappings.org_time_stamp', {
       args = { true },
-      opts = { desc = 'org timestamp (inactive)', help_desc = 'Insert/Update inactive date under cursor' },
+      opts = { desc = 'org timestamp (inactive)', help_desc = 'Insert inactive timestamp' },
     }),
     org_insert_link = m.action('org_mappings.insert_link', {
       modes = { 'n', 'x' },
       opts = {
         desc = 'org insert link',
-        help_desc = 'Insert or Update a hyperlink under cursor. Visual selection used as description',
+        help_desc = 'Insert or edit link',
       },
     }),
     org_store_link = m.action(
       'org_mappings.store_link',
-      { opts = { desc = 'org store link', help_desc = 'Store link to current headline' } }
+      { opts = { desc = 'org store link', help_desc = 'Store link to heading' } }
     ),
     org_clock_in = m.action(
       'clock.org_clock_in',
-      { opts = { desc = 'org clock in', help_desc = 'Clock in current headline' } }
+      { opts = { desc = 'org clock in', help_desc = 'Clock in' } }
     ),
     org_clock_out = m.action(
       'clock.org_clock_out',
-      { opts = { desc = 'org clock out', help_desc = 'Clock out current headline' } }
+      { opts = { desc = 'org clock out', help_desc = 'Clock out' } }
     ),
     org_clock_cancel = m.action(
       'clock.org_clock_cancel',
-      { opts = { desc = 'org clock cancel', help_desc = 'Cancel active clock on current headline' } }
+      { opts = { desc = 'org clock cancel', help_desc = 'Cancel clock' } }
     ),
     org_clock_goto = m.action(
       'clock.org_clock_goto',
-      { opts = { desc = 'org clock goto', help_desc = 'Jump to currently clocked in headline' } }
+      { opts = { desc = 'org clock goto', help_desc = 'Go to running clock' } }
     ),
     org_set_effort = m.action(
       'clock.org_set_effort',
-      { opts = { desc = 'org set effort', help_desc = 'Set effort estimate on current headline' } }
+      { opts = { desc = 'org set effort', help_desc = 'Set effort estimate' } }
     ),
     org_clock_report_recursive = m.action(
       'clock.org_clock_report_recursive',
-      { opts = { desc = 'org clock report (recursive)', help_desc = 'Show recursive clock time report for current headline and children' } }
+      { opts = { desc = 'org clock report (recursive)', help_desc = 'Subtree clock report' } }
     ),
     org_clock_report_directory = m.action(
       'clock.org_clock_report_directory',
-      { opts = { desc = 'org clock report (directory)', help_desc = 'Show clock time report for all org files in current file directory' } }
+      { opts = { desc = 'org clock report (directory)', help_desc = 'Directory clock report' } }
     ),
     org_show_help = m.action('org_mappings.show_help', {
       args = { 'org' },
@@ -403,7 +406,7 @@ return {
       {
         opts = {
           desc = 'org hide metadata',
-          help_desc = 'Toggle hiding of PROPERTIES/LOGBOOK/DEADLINE/SCHEDULED metadata lines',
+          help_desc = 'Toggle metadata',
         },
       }
     ),
@@ -412,19 +415,19 @@ return {
       {
         opts = {
           desc = 'org fold drawers',
-          help_desc = 'Fold every PROPERTIES / LOGBOOK / custom drawer (headlines untouched)',
+          help_desc = 'Fold all drawers',
         },
       }
     ),
     org_viewer = m.custom([[<Cmd>lua require('orgmode.org.viewer').open()<CR>]], {
       opts = {
         desc = 'org viewer',
-        help_desc = 'Open a floating read-only viewer of the current org file with all metadata lines omitted',
+        help_desc = 'Open reading view',
       },
     }),
     org_toggle_timestamp_type = m.action(
       'org_mappings.org_toggle_timestamp_type',
-      { opts = { desc = 'org toggle timestamp type', help_desc = 'Toggle timestamp active/inactive type' } }
+      { opts = { desc = 'org toggle timestamp type', help_desc = 'Toggle active / inactive' } }
     ),
   },
   edit_src = {
@@ -451,25 +454,25 @@ return {
     ),
   },
   text_objects = {
-    inner_heading = m.text_object('inner_heading', { help_desc = 'Select inner headline' }),
-    around_heading = m.text_object('around_heading', { help_desc = 'Select around headline' }),
-    inner_subtree = m.text_object('inner_subtree', { help_desc = 'Select inner subtree' }),
-    around_subtree = m.text_object('around_subtree', { help_desc = 'Select around subtree' }),
+    inner_heading = m.text_object('inner_heading', { help_desc = 'Inner heading' }),
+    around_heading = m.text_object('around_heading', { help_desc = 'Whole heading' }),
+    inner_subtree = m.text_object('inner_subtree', { help_desc = 'Inner subtree' }),
+    around_subtree = m.text_object('around_subtree', { help_desc = 'Whole subtree' }),
     inner_heading_from_root = m.text_object(
       'inner_heading_from_root',
-      { help_desc = 'Select inner headline from root headline' }
+      { help_desc = 'Inner heading from root' }
     ),
     around_heading_from_root = m.text_object(
       'around_heading_from_root',
-      { help_desc = 'Select around headline from root headline' }
+      { help_desc = 'Whole heading from root' }
     ),
     inner_subtree_from_root = m.text_object(
       'inner_subtree_from_root',
-      { help_desc = 'Select inner subtree from root headline' }
+      { help_desc = 'Inner subtree from root' }
     ),
     around_subtree_from_root = m.text_object(
       'around_subtree_from_root',
-      { help_desc = 'Select around subtree from root headline' }
+      { help_desc = 'Whole subtree from root' }
     ),
   },
 }

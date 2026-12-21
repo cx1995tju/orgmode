@@ -2366,7 +2366,10 @@ org_show_help                                          *orgmode-org_show_help*
 
 - Mapped to: `g?`
 
-Show help popup with mappings
+Show Org document shortcuts grouped by task, including text objects.
+The popup uses two columns when space permits and shows your configured
+keys. Use `/` to search, `j` and `k` to scroll, and `q` or `<Esc>` to
+return to your document.
 
 
 org_toggle_hide_metadata                    *orgmode-org_toggle_hide_metadata*

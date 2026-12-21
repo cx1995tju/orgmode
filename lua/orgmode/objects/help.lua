@@ -7,9 +7,6 @@ local Help = {
 }
 
 function Help.show(type)
-  if not Help.tree then
-    Help._generate_tree()
-  end
   local content = Help.prepare_content(type)
   local longest = utils.reduce(content, function(acc, item)
     return math.max(acc, vim.api.nvim_strwidth(item))
@@ -38,7 +35,7 @@ function Help.show(type)
   vim.api.nvim_buf_set_lines(Help.buf, 0, -1, true, content)
 
   vim.api.nvim_set_option_value('winhl', 'Normal:Normal', { win = Help.win })
-  vim.api.nvim_set_option_value('wrap', type == 'agenda' and longest > window_opts.width, { win = Help.win })
+  vim.api.nvim_set_option_value('wrap', longest > window_opts.width, { win = Help.win })
   vim.api.nvim_set_option_value('linebreak', true, { win = Help.win })
   vim.api.nvim_set_option_value('conceallevel', 3, { win = Help.win })
   vim.api.nvim_set_option_value('concealcursor', 'nvic', { win = Help.win })
@@ -117,6 +114,12 @@ function Help.prepare_content(buffer_type)
   if buffer_type == 'agenda' then
     return require('orgmode.agenda.help').content()
   end
+  if buffer_type == 'org' then
+    return require('orgmode.org.help').content()
+  end
+  if not Help.tree then
+    Help._generate_tree()
+  end
   local opts_by_type = {
     org = { title = 'Org', include_org_mappings = false },
     capture = { title = 'Capture', include_org_mappings = true },
@@ -130,8 +133,6 @@ function Help.prepare_content(buffer_type)
     vim.list_extend(content, Help._generate_mappings('org', opts_by_type.org.title))
     vim.list_extend(content, Help._generate_mappings('text_objects', 'Text Objects'))
     title = title .. ' + Org'
-  elseif buffer_type == 'org' then
-    vim.list_extend(content, Help._generate_mappings('text_objects', 'Text Objects'))
   end
   table.insert(content, string.format('  `%-12s` - %s', '<Esc>, q', 'Close this help'))
 
