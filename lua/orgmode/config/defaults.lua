@@ -66,7 +66,7 @@ local DefaultConfig = {
     todo = { 'priority-down', 'category-keep' },
     tags = { 'priority-down', 'category-keep' },
   },
-  org_agenda_remove_tags = false,
+  org_agenda_remove_tags = true,
   org_agenda_time_grid = {
     type = { 'daily', 'today', 'require-timed' },
     times = { 800, 1000, 1200, 1400, 1600, 1800, 2000 },
@@ -170,6 +170,7 @@ local DefaultConfig = {
       org_agenda_schedule = '<prefix>is',
       org_agenda_filter = '/',
       org_agenda_cycle_grouping = 'vg',
+      org_agenda_toggle_tags = 'vt',
       org_agenda_refile = '<prefix>r',
       org_agenda_add_note = '<prefix>na',
       org_agenda_preview = 'K',

@@ -126,8 +126,11 @@ return {
     org_agenda_cycle_grouping = m.action('agenda.cycle_grouping', {
       opts = {
         desc = 'org cycle agenda grouping',
-        help_desc = 'Category → Folder → Flat',
+        help_desc = 'Category → Directory → Flat',
       },
+    }),
+    org_agenda_toggle_tags = m.action('agenda.toggle_tags', {
+      opts = { desc = 'org toggle agenda tags', help_desc = 'Show / hide tags' },
     }),
     org_agenda_filter = m.action('agenda.filter', {
       opts = {

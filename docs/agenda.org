@@ -1,0 +1,132 @@
+#+TITLE: Agenda layouts and sorting
+#+OPTIONS: ^:nil
+
+* Choose what to show
+
+Press =<Leader>oa= to open the menu. Use =T= for unfinished tasks or =L=
+for all TODO states. You can also open the latter with =:Org agenda L=.
+It includes keywords on both sides of the separator in =org_todo_keywords=,
+such as NEXT, DONE and CANCELLED. Both lists skip archived headlines and
+headlines without a state.
+
+Use =a= for the calendar, which groups entries by date. In a list,
+=vg= cycles through Category, Directory and Flat while keeping your filter
+and selected headline. A new list starts in Category.
+
+Lists show the first character of each state. Filters use the full name,
+for example ~todo="ACTIVE"~. Tags are hidden by default. Press =vt= to show
+file and headline tags on the right, and press it again to hide them.
+Refresh and layout changes keep your choice. Opening a new view restores
+its configured default. Press =/= and enter =urgent= to match that tag,
+a file tag or a category with that name, even when tags are hidden.
+Press =<Enter>= to visit a result and =h= to see the shortcuts.
+
+* Try the same files in three layouts
+
+This example uses three files in =org_agenda_files= and the following
+state order in your Orgmode setup.
+
+#+begin_src lua
+org_todo_keywords = { 'NEXT', 'ACTIVE', 'SOMEDAY', '|', 'DONE' },
+#+end_src
+
+In =project/index.org=, put a later task before the next action.
+
+#+begin_example
+#+CATEGORY: CMU400
+* ACTIVE Design
+** SOMEDAY Explore alternatives
+** NEXT Review :urgent:
+* NEXT Prepare
+#+end_example
+
+In =project/dev.org=, use the same category.
+
+#+begin_example
+#+CATEGORY: CMU400
+* ACTIVE Implement
+#+end_example
+
+In =project/notes.org=, choose a different category.
+
+#+begin_example
+#+CATEGORY: Research
+* SOMEDAY Survey
+#+end_example
+
+** Category
+
+Open =<Leader>oaT=. The two CMU400 files share one group. Research has
+only one matching file, so its task appears directly under the category.
+
+#+begin_example
+CMU400:
+├─ N Prepare
+├─ A Design
+│  ├─ N Review
+│  └─ S Explore alternatives
+└─ dev.org
+   └─ A Implement
+Research:
+└─ S Survey
+#+end_example
+
+The nearest =CATEGORY= property on a headline or its ancestors takes
+precedence over =#+CATEGORY:=. Category names ignore case. A subtree can
+move to another group by setting its own category. Without an explicit
+category, the path supplies a default, such as =project/dev= for =dev.org=
+under =project/=. See [[file:./configuration.org::#org_agenda_cycle_grouping][the grouping reference]] for path rules.
+
+** Directory
+
+Press =vg=. The files now share a folder, even though their categories
+differ. A category change inside a file preserves its parent-child links.
+
+#+begin_example
+CMU400/
+├─ N Prepare
+├─ A Design
+│  ├─ N Review
+│  └─ S Explore alternatives
+├─ dev.org
+│  └─ A Implement
+└─ notes.org
+   └─ S Survey
+#+end_example
+
+Both trees shorten paths to the common directory. In Directory, a folder's
+=index.org= can set its label with =#+CATEGORY:=. Here =project/= appears
+as =CMU400/= even if a filter hides the tasks in =project/index.org=.
+Without that directive, the folder keeps its name. The same rule applies
+to subfolders. Folders with identical labels remain separate by path.
+
+** Flat
+
+Press =vg= again to compare tasks across branches. Review now appears
+before its parent, Design. Both NEXT tasks precede every ACTIVE task.
+With the default sorting rules and files read in alphabetical order,
+the same entries appear in this order.
+
+#+begin_example
+N Review
+N Prepare
+A Implement
+A Design
+S Explore alternatives
+S Survey
+#+end_example
+
+* How sorting and filtering interact
+
+- Each tree sorts siblings independently at every level. Prepare moves
+  above Design, and Review moves above Explore alternatives. Review stays
+  under Design. Sorting leaves the source files unchanged.
+- The order comes from =org_todo_keywords=. Within one state, the view's
+  [[file:./configuration.org::#org_agenda_sorting_strategy][sorting rules]] break ties. For example, higher priority can come first.
+- Rows without a state follow tasks at the same level. Files and folders
+  keep their own subtrees. A NEXT task inside a file stays under that file.
+- Filtering rebuilds the tree from matching entries. If you filter by
+  =urgent=, Review remains visible even though Design drops out. It moves
+  to its nearest visible ancestor or the top of its group.
+- Use =za= to toggle one branch, =zM= to close all branches and =zR= to
+  expand them. Changing the layout or filter expands the results.

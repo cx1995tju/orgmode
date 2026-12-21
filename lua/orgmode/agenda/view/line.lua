@@ -62,6 +62,29 @@ function OrgAgendaLine:add_token(token)
   self.col_counter = self.col_counter + length + concat_offset
 end
 
+-- File headers use a representative headline only to locate the source file.
+---@param file_source? OrgHeadline|OrgIndexedHeadline
+function OrgAgendaLine:add_tags(file_source)
+  local source = file_source or self.headline
+  if not source then
+    return
+  end
+  local data = rawget(source, '_file_data')
+  local filetags = data and (data.filetags or {}) or source.file:get_filetags()
+  -- Inheritance may already include some or all file tags. Keep cached lists intact.
+  local tags = utils.concat({}, filetags, true)
+  if self.headline and not rawget(self.headline, 'is_file_level') then
+    utils.concat(tags, self.headline:get_tags(), true)
+  end
+  if #tags > 0 then
+    self:add_token(OrgAgendaLineToken:new({
+      content = utils.tags_to_string(tags),
+      virt_text_pos = 'right_align',
+      hl_group = '@org.agenda.tag',
+    }))
+  end
+end
+
 ---@return { content: string, highlights: { hlgroup: string, range: OrgRange }[], virt_texts: { content: string, hl_groups: string[] }[] }
 function OrgAgendaLine:compile()
   local result = {

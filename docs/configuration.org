@@ -718,7 +718,7 @@ require('orgmode').setup({
           org_agenda_overriding_header = 'Whole week overview',
           org_agenda_span = 'week', -- 'week' is default, so it's not necessary here, just an example
           org_agenda_start_on_weekday = 1, -- Start on Monday
-          org_agenda_remove_tags = true -- Do not show tags only for this view
+          org_agenda_remove_tags = false -- Show tags in this view
         },
       }
     },
@@ -754,7 +754,7 @@ These arguments are shared between all of the agenda types:
 - =org_agenda_tag_filter_preset= =string= - Custom tags filter for the view. Same format as [[#org_agenda_files][org_agenda_files]], but applies only for tags.
 - =org_agenda_category_filter_preset= =string= - Custom category filter for the view. Same format as [[#org_agenda_files][org_agenda_files]], but applies only for categories.
 - =org_agenda_sorting_strategy= =string[]= - List of sorting functions. See [[#org_agenda_sorting_strategy][org_agenda_sorting_strategy]]
-- =org_agenda_remove_tags= =boolean= - Remove tags from the view. Default: =false=
+- =org_agenda_remove_tags= =boolean= - Override the global tag visibility for this view. Set to =false= to show tags.
 
 =agenda= type arguments:
 - =org_agenda_span= =string|number= - Set custom span for the view. In same format as [[#org_agenda_span][org_agenda_span]]
@@ -818,8 +818,14 @@ To change the highlight, override =@org.agenda.separator= hl group.
 :CUSTOM_ID: org_agenda_remove_tags
 :END:
 - Type: =boolean=
-- Default: =false=
-Should tags be hidden from all agenda views.
+- Default: =true=
+Agenda hides headline tags and =#+FILETAGS:= in lists and the calendar.
+Press =vt= to toggle their visibility in the current view.
+You can still filter by tag, complete tag names and edit tags. A matching
+file can still appear as a =[FILE]= row in tag-based views.
+
+Set this option to =false= to show right-aligned tags. File tags appear
+first, followed by headline tags, with duplicates removed.
 
 *** org_agenda_time_grid
 :PROPERTIES:
@@ -1386,24 +1392,22 @@ There are only 2 global mappings that are accessible from everywhere.
 :CUSTOM_ID: org_agenda
 :END:
 - Mapped to: =<Leader>oa=
-Open the agenda menu. Press =a= for the calendar agenda, which shows dated
-entries over the configured =org_agenda_span=. Press =A= for NEXT and ACTIVE.
-Press =t= for NEXT, ACTIVE, WATCH and SOMEDAY. Press =T= or run =:Org agenda T=
-to show all unfinished states in =org_todo_keywords=. Archived headlines are excluded.
-Press =O= for Opportunities, filtered by [[#org_agenda_opportunity_tags][org_agenda_opportunity_tags]].
-Press =vg= in a list to [[#org_agenda_cycle_grouping][cycle grouping]].
-By default, each category appears once as a top-level heading and
-collects matching entries from all agenda files. Category names match regardless
-of case. Within a category, each headline appears under its nearest visible
-ancestor from the same file and category. A subtree can set its own =CATEGORY=
-property to join another group.
+Open the agenda menu and choose which entries to show.
 
-When a category has matches in multiple files, their paths form a tree below
-the category. Paths are relative to the files' common directory. A matching
-=dev/index.org= is shown as =dev/=, one level above the other files in =dev/=.
-The category row represents a matching =index.org= in the common directory.
-With matches in just one file, the category shows its headlines directly.
-Press =<Enter>= on a file row to open it, or on a headline to jump to its source.
+- =a= opens the calendar, grouped by date over =org_agenda_span=.
+- =n= shows NEXT. =A= includes ACTIVE. =t= also includes WATCH and SOMEDAY.
+- =T= shows unfinished tasks. =L= includes all states in =org_todo_keywords=,
+  including completed and cancelled tasks. Both skip archived headlines
+  and headlines without a state.
+- =W= finds warning tags. =O= finds opportunities using [[#org_agenda_opportunity_tags][org_agenda_opportunity_tags]].
+- =M= matches tags and properties. =S= searches text.
+
+In a list, use =/= to narrow the results and =vg= to change the layout.
+See [[#org_agenda_cycle_grouping][org_agenda_cycle_grouping]] for examples.
+Lists show the first character of each state, such as =N= for NEXT and =A=
+for ACTIVE. Use the full name in filters, for example ~todo="ACTIVE"~.
+Tags are hidden by default and remain searchable. Press =h= for help or
+=<Enter>= to visit the selected headline or file.
 
 **** org_capture
 :PROPERTIES:
@@ -1675,6 +1679,16 @@ Toggle "ARCHIVE" tag of a headline item.
 - Mapped to: =<Leader>ot=
 Set tags on current headline item.
 
+**** org_agenda_toggle_tags
+:PROPERTIES:
+:CUSTOM_ID: org_agenda_toggle_tags
+:END:
+- Mapped to: =vt=
+Show or hide right-aligned file and headline tags in the current list or
+calendar. In a combined agenda, only the block under the cursor changes.
+Refreshing and switching layouts keep this choice. Opening a new view
+uses its =org_agenda_remove_tags= setting. Hidden tags still match filters.
+
 **** org_agenda_deadline
 :PROPERTIES:
 :CUSTOM_ID: org_agenda_deadline
@@ -1709,17 +1723,66 @@ Add note to the current headline
 :END:
 - Mapped to: =vg=
 
-Press =vg= repeatedly in an agenda list to cycle through three layouts.
+Press =vg= to cycle from Category to Directory to Flat and back. Each new
+list starts in Category. Switching keeps the current filter and selected
+headline and expands the tree. Refreshing keeps the layout. The calendar
+stays grouped by date.
 
-- Category groups matching entries by category across files.
-- Directory groups files by folder and keeps parent and child headlines
-  together across category changes. Each =index.org= represents its folder.
-- Flat shows matching entries without group headings or indentation.
-  Files matching =#+FILETAGS:= still appear as =[FILE]= entries.
+Agenda builds the tree from matching entries. If a filter hides a parent,
+its matching children move up to their nearest visible ancestor. Press =za=
+to fold a branch, =zM= to close all branches or =zR= to open them.
 
-Switching keeps the filter and selected headline and opens the new layout
-fully expanded. Refreshing keeps the layout. Opening another list starts
-in Category. The calendar stays grouped by date.
+Both trees sort siblings at every level in =org_todo_keywords= order.
+The view's other sorting rules break ties within a state. Headings without
+a state and file or directory rows follow tasks at the same level. Children
+stay with their parent even when their state comes earlier in the sequence.
+
+=Category= brings together work on the same project across files. A headline
+uses its own or an inherited =CATEGORY= property, then the file's
+=#+CATEGORY:=. Names match regardless of case. Changing category in a
+subtree moves it to that group. A parent and child can have different
+TODO states and still appear together.
+
+Without an explicit category, Agenda uses the parent folder and file stem.
+For example, =project/dev.org= becomes =project/dev= and
+=project/dev/index.org= also becomes =project/dev=. Files directly under
+=weekly_record/= use =weekly=. Path-derived names are limited to 32 bytes.
+
+When one file matches a category, its headlines appear directly under the
+category. With several files, paths are relative to their common directory.
+Its =index.org= supplies tasks directly under the category.
+
+=Directory= follows the folder hierarchy across categories. The common
+path is hidden, except that the shared folder's name stays visible when
+it contains matching files directly. Each =index.org= represents its folder.
+Its tasks appear before the other files and subfolders. A category change
+inside a file keeps the parent and child together.
+
+If a folder's =index.org= sets =#+CATEGORY:=, Directory uses that name
+for the folder even when its own tasks are filtered out. Otherwise it
+uses the folder name. Paths still determine the tree, so folders with
+the same label remain separate.
+
+For example, suppose =project/index.org= and =project/dev.org= both set
+=#+CATEGORY: CMU400=, while =project/notes.org= sets =#+CATEGORY: Research=.
+The same tasks appear in these two trees.
+
+#+begin_example
+Category                       Directory
+CMU400:                        CMU400/
+├─ A Design                    ├─ A Design
+│  └─ N Review                 │  └─ N Review
+└─ dev.org                     ├─ dev.org
+   └─ A Implement              │  └─ A Implement
+Research:                      └─ notes.org
+└─ S Survey                       └─ S Survey
+#+end_example
+
+=Flat= removes group headings and indentation. Entries follow
+=org_todo_keywords= order, then the view's sorting rules within each state.
+With NEXT, ACTIVE and SOMEDAY in that order, Review comes first, then the
+two ACTIVE tasks, then Survey. Entries without a state, including =[FILE]=
+matches, come last.
 
 **** org_agenda_filter
 :PROPERTIES:
@@ -1728,11 +1791,10 @@ in Category. The calendar stays grouped by date.
 - Mapped to: =/=
 Filter the current agenda view by category, tag, headline property or title.
 
-Having =todos.org= file with headlines that have tags =mytag= or
-=myothertag=, and some of them have =check= in content, this search:
-=todos+mytag/check/=
-Returns all headlines that are in =todos.org= file, that have =mytag=
-tag, and have =check= in headline title. The title regex is case
+A bare name such as =cmu400= matches a complete category or tag name,
+ignoring case. It works in all three layouts, even when the category
+or tag is hidden. For example, =cmu400+urgent/check/= requires both
+names and a headline title containing =check=. The title regex is case
 sensitive by default.
 Use vim regex flag =\c= to make it case insensitive. See
 =:help vim.regex()= and =:help /magic=.
@@ -1776,7 +1838,7 @@ NEXT or ACTIVE entries except those owned by Bob.
 :CUSTOM_ID: org_agenda_show_help
 :END:
 - Mapped to: =h= or =g?=
-Show shortcuts grouped by task in any agenda view. The popup uses two
+Show shortcuts and a guide to the three list layouts. The popup uses two
 columns when space permits. Scroll with =j= and =k=, then press =q= or
 =<Esc>= to return to the agenda.
 
@@ -3232,7 +3294,8 @@ a Agenda (calendar)
 n NEXT
 A NEXT, ACTIVE
 t NEXT, ACTIVE, WATCH, SOMEDAY
-T All TODOs
+T Unfinished TODOs
+L All TODO states
 W WARNING
 O Opportunities
 M Match

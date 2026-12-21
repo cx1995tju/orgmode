@@ -176,10 +176,13 @@ All available options are detailed [[file:./configuration.org][here]], including
 :CUSTOM_ID: agenda
 :END:
 
-The org agenda is used to get an overview of all your different org files.
-Pressing =<Leader>oa= gives you an overview of the various specialized views
-into the agenda that are available. From each view you can press =g?= to see
-all the available key mappings. The most important ones are:
+Press =<Leader>oaT= to see unfinished tasks across your agenda files.
+Press =vg= to switch from Category to Directory, then Flat. Try =za= on a
+parent task to fold its children. The [[file:./agenda.org][agenda guide]] shows how file paths,
+categories and TODO states determine where each task appears.
+
+Use =<Leader>oaa= for the calendar. Press =h= or =g?= in any agenda view
+to see its shortcuts.
 
 - t       => change the TODO state of a heading
 - <Enter> => open heading in current (agenda-)window

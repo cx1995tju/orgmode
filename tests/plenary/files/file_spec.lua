@@ -640,13 +640,14 @@ describe('OrgFile', function()
       assert.are.same('myfile', file:get_category())
     end)
 
-    it('returns file name as category if there is no #+category directive', function()
-      local file = load_file_sync({
-        '* Headline 1 :TAG:',
-        '  The content',
-        '  Multi line',
-      })
-      assert.are.same(vim.fn.fnamemodify(file.filename, ':t:r'), file:get_category())
+    it('distinguishes path-derived categories from explicit directives', function()
+      local dir = vim.fn.tempname() .. '/project/qp1'
+      vim.fn.mkdir(dir, 'p')
+      local file = load_file_sync({ '* Task' }, dir .. '/plan.org')
+      local index = load_file_sync({ '* Task' }, dir .. '/index.org')
+      assert.are.equal('qp1/plan', file:get_category())
+      assert.are.equal('project/qp1', index:get_category())
+      assert.is_nil(index:get_directive('category'))
     end)
   end)
 

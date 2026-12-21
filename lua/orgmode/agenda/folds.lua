@@ -21,7 +21,10 @@ local function build(bufnr, views)
           max_level = math.max(max_level, depth + 1)
           -- Identify branches by their path, so a refresh can move a fold
           -- with its parent instead of closing an unrelated row.
-          local path = paths[depth] .. '\n' .. text[row]
+          -- The branch may change between ├─ and └─ as siblings come and go.
+          local prefix = line.metadata.prefix
+          local label = prefix and text[row]:sub(#prefix + 2) or text[row]
+          local path = paths[depth] .. '\n' .. label
           seen[path] = (seen[path] or 0) + 1
           paths[depth + 1] = path .. '\n' .. seen[path]
           table.insert(branches, { row = row, key = paths[depth + 1], level = depth + 1 })

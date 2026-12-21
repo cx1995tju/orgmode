@@ -103,6 +103,7 @@
 ---@field org_agenda_schedule? OrgMappingValue Default: '<prefix>is'
 ---@field org_agenda_filter? OrgMappingValue Default: '/'
 ---@field org_agenda_cycle_grouping? OrgMappingValue Default: 'vg'
+---@field org_agenda_toggle_tags? OrgMappingValue Default: 'vt'
 ---@field org_agenda_refile? OrgMappingValue Default: '<prefix>r'
 ---@field org_agenda_add_note? OrgMappingValue Default: '<prefix>na'
 ---@field org_agenda_open_at_point? OrgMappingValue Default: '<prefix>o'
@@ -238,7 +239,7 @@
 ---@field org_agenda_custom_commands? table<string, OrgAgendaCustomCommand> Custom commands for the agenda view. Default: {}
 ---@field org_agenda_block_separator? string Separator for blocks in the agenda view. Default: '-'
 ---@field org_agenda_sorting_strategy? table<'agenda' | 'todo' | 'tags', OrgAgendaSortingStrategy[]> Sorting strategy for the agenda view. See docs for default value
----@field org_agenda_remove_tags? boolean If true, tags will be removed from the all agenda views. Default: false
+---@field org_agenda_remove_tags? boolean Hide headline and file tags in agenda views. Filtering still uses them. Default: true
 ---@field org_agenda_use_time_grid? boolean If true, Render time grid in agenda as set by org_agenda_time_grid. Default: true
 ---@field org_agenda_show_future_repeats? boolean | 'next' If true, show all future repeats. If `next`, show only next repeat. If false, do hnot show any repeats. Default: true
 ---@field org_agenda_time_grid? OrgAgendaTimeGridOpts Agenda time grid configuration. Default: { type = { 'daily', 'today', 'require-timed' }, times = { 800, 1000, 1200, 1400, 1600, 1800, 2000 }, time_separator = '┄┄┄┄┄', time_label = '┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄' }

@@ -29,7 +29,7 @@ local function build_file_tree(roots, include_single)
     end
     local parent_path = vim.fs.dirname(path)
     local parent = path == parent_path and tree or directory(parent_path)
-    local node = { name = path == parent_path and path or vim.fs.basename(path), children = {} }
+    local node = { path = path, name = path == parent_path and path or vim.fs.basename(path), children = {} }
     directories[path] = node
     table.insert(parent.children, node)
     return node

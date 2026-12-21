@@ -11,7 +11,7 @@ local left = {
   },
   {
     'Filter and navigate',
-    'org_agenda_filter', 'org_agenda_cycle_grouping', 'org_agenda_switch_to', 'org_agenda_goto',
+    'org_agenda_filter', 'org_agenda_cycle_grouping', 'org_agenda_toggle_tags', 'org_agenda_switch_to', 'org_agenda_goto',
     'org_agenda_preview', 'org_agenda_open_at_point', 'org_agenda_redo', 'org_agenda_show_help', 'org_agenda_quit',
   },
 }
@@ -32,7 +32,19 @@ local right = {
 }
 
 function M.content()
-  return layout.content('agenda', 'Agenda', left, right)
+  local content = layout.content('agenda', 'Agenda', left, right)
+  return vim.list_extend(content, {
+    '',
+    '  __List layouts__',
+    '  `Category `  Group entries by category, then by relative path.',
+    '  `Directory`  Group by path, keeping subtrees across category changes.',
+    '  `Flat     `  Sort by TODO state. Entries without a state come last.',
+    '',
+    '  In Directory, #+CATEGORY in index.org names its folder.',
+    '  Each branch sorts tasks by state, then lists files and folders.',
+    '  Filters still match hidden tags. The calendar stays grouped by date.',
+    '  Examples in `:help orgmode-org_agenda_cycle_grouping`',
+  })
 end
 
 return M

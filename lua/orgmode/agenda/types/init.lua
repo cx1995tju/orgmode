@@ -1,5 +1,6 @@
 ---@class OrgAgendaViewType
 ---@field group_by_parent? boolean
+---@field remove_tags? boolean
 ---@field render fun(self: OrgAgendaViewType, bufnr:number, current_line?: number): OrgAgendaView
 ---@field get_lines fun(self: OrgAgendaViewType): OrgAgendaLine | OrgAgendaLine[]
 ---@field get_line fun(self: OrgAgendaViewType, line_nr: number): OrgAgendaLine | nil

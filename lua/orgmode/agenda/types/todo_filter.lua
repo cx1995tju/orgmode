@@ -63,6 +63,8 @@ function OrgAgendaTodoFilterType:_match_todo(headline)
     return headline:is_done()
   elseif self._todo_type == 'TODO' then
     return headline:is_todo()
+  elseif self._todo_type == 'ALL' then
+    return headline:is_todo() or headline:is_done()
   end
   return true
 end

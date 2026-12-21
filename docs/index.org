@@ -30,6 +30,7 @@ To view this documentation offline in Neovim, run =:Org help=. More info in [[#g
   #+end_src
 - Capture your first note with =<leader>oc=
 - Open up the prompt for agenda with =<leader>oa=
+- Compare [[file:./agenda.org][Category, Directory and Flat]] layouts and see how tasks sort within each branch.
 
 For more details about the installation and usage, check [[./installation.org][Installation page]].
 

@@ -56,6 +56,25 @@ Online docs is available at [[https://nvim-orgmode.github.io]].
 To view docs in orgmode format in Neovim, run =:Org help=.
 
 Vim help docs is available at =:help orgmode.txt=
+
+*** Agenda layouts
+
+Open unfinished tasks with =<Leader>oaT= or use =<Leader>oaL= to include
+completed and cancelled tasks. Press =vg= to cycle through three layouts.
+
+- *Category* combines matching entries across files by category and shows
+  relative paths inside each group.
+- *Directory* follows the folder tree across categories. Tasks in =index.org=
+  sit directly under their folder, above the other files. An explicit
+  =#+CATEGORY:= in =index.org= supplies the folder label.
+- *Flat* sorts all matches by TODO state in one list.
+
+Both trees sort siblings at every level in =org_todo_keywords= order.
+Children stay under their parent. Rows without a state, including file
+rows, follow the tasks at that level. Use =/= to filter, =za= to fold
+and =vt= to show or hide tags. Tags start hidden.
+See [[file:./docs/agenda.org][Agenda layouts and sorting]] for a worked example.
+
 *** Usage
 
 - *Open agenda prompt*: =<Leader>oa=
@@ -134,9 +153,11 @@ If you are new to Orgmode, see [[file:./docs/index.org#getting-started][Getting 
     - Navigate forward (=f=)/backward(=b=) or jump to specific date (=J=)
     - Go to task under cursor in current window(=<CR>=) or other window(=<TAB>=)
     - Print category from ":CATEGORY:" property if defined
-  - List tasks that have "TODO" state (=t=):
-  - Find headlines matching tag(s) (=m=):
-  - Search for headlines (and it's content) for a query (=s=):
+  - List NEXT (=n=), NEXT and ACTIVE (=A=), or NEXT, ACTIVE, WATCH and SOMEDAY (=t=)
+  - List all unfinished tasks (=T=)
+  - List headlines in any configured TODO state, including completed tasks (=L=)
+  - Find warnings (=W=) and opportunities (=O=)
+  - Match tags and properties (=M=) or search text (=S=)
   - [[file:./docs/configuration.org#advanced-search][Advanced search]] for tags/todo kewords/properties
   - Notifications (experimental, see issue [[https://github.com/nvim-orgmode/orgmode/issues/49][#49]])
   - Clocking time

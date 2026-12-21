@@ -589,6 +589,17 @@ function Agenda:cycle_grouping()
   vim.api.nvim_win_set_cursor(0, { target, 0 })
 end
 
+function Agenda:toggle_tags()
+  local _, _, view = self:_get_headline()
+  if not view then
+    return
+  end
+  local position = vim.fn.winsaveview()
+  view.remove_tags = not view.remove_tags
+  self:render()
+  vim.fn.winrestview(position)
+end
+
 function Agenda:filter()
   self.filters:parse_available_filters(self.views)
   local prompt = 'Filter [name, ~"regex", prop="value", prop~"regex", /title/, +AND |OR -NOT]: '

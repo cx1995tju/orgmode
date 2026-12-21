@@ -565,13 +565,8 @@ function OrgAgendaType:_build_line(agenda_item, metadata)
     content = headline:get_title(),
     add_markup_to_headline = rawget(headline, '_data') == nil and headline or nil,
   }))
-  if not self.remove_tags and #headline:get_tags() > 0 then
-    local tags_string = headline:tags_to_string()
-    line:add_token(AgendaLineToken:new({
-      content = tags_string,
-      virt_text_pos = 'right_align',
-      hl_group = '@org.agenda.tag',
-    }))
+  if not self.remove_tags then
+    line:add_tags()
   end
 
   return line

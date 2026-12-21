@@ -2,7 +2,7 @@ local utils = require('orgmode.utils')
 local config = require('orgmode.config')
 local IndexedHeadline = require('orgmode.files.indexed_headline')
 local OrgFile = require('orgmode.files.file')
-local INDEX_VERSION = 8
+local INDEX_VERSION = 9
 
 ---@class OrgIndex
 ---@field path string
@@ -527,6 +527,7 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
   return {
     title = file_title,
     category = file_category or default_category,
+    has_explicit_category = file_category and file_category ~= '',
     filetags = file_tags,
     disable_filetags_filter = disable_filetags_filter,
     properties = file_properties,
