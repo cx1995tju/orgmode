@@ -64,8 +64,7 @@ local function join_columns(content, left, right, width)
   end
 end
 
-function M.content(category, title, left, right)
-  local content = { '  **' .. title .. '**', '  `q / Esc`  Close help     `j / k`  Scroll     `/`  Search' }
+function M.append_sections(content, category, left, right)
   local a, left_width = column(category, left)
   local b, right_width = column(category, right)
   if #a == 0 or #b == 0 or left_width + right_width + 10 > vim.o.columns then
@@ -81,6 +80,11 @@ function M.content(category, title, left, right)
     join_columns(content, utils.flatten(a), utils.flatten(b), left_width)
   end
   return content
+end
+
+function M.content(category, title, left, right)
+  local content = { '  **' .. title .. '**', '  `q / Esc`  Close help     `j / k`  Scroll     `/`  Search' }
+  return M.append_sections(content, category, left, right)
 end
 
 return M

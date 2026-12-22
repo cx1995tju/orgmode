@@ -1,4 +1,6 @@
 local layout = require('orgmode.objects.help_layout')
+local config = require('orgmode.config')
+local markers = require('orgmode.agenda.markers')
 local M = {}
 
 local left = {
@@ -31,16 +33,49 @@ local right = {
   { 'Folds', { 'za', 'Toggle fold' }, { 'zM / zR', 'Close / open all folds' } },
 }
 
+local symbols = {
+  'Calendar symbols',
+  { markers.source.Plan, 'SCHEDULED · planned work' },
+  { markers.source.Due, 'DEADLINE · due date or reminder' },
+  { markers.source.Event, 'Event · active timestamp <...>' },
+  { markers.source.Closed, 'CLOSED · when the task closed' },
+  { 'blank', 'CLOCK · time worked' },
+  { '>', 'Today in the date column' },
+  { markers.source.Plan .. ' -1d', 'Scheduled for yesterday' },
+  { '[#A]', 'Priority A' },
+}
+
+local state_meanings = {
+  NEXT = 'Next action',
+  ACTIVE = 'In progress',
+  TODO = 'To do',
+  WATCH = 'Monitor',
+  SOMEDAY = 'Consider later',
+  WAITING = 'Waiting for input',
+  DONE = 'Completed',
+  CANCELLED = 'Cancelled',
+}
+
+local function state_legend()
+  local section, seen = { 'State initials' }, {}
+  for _, value in ipairs(config:get_todo_keywords():all_values()) do
+    if not seen[value] then
+      local meaning = state_meanings[value]
+      table.insert(section, { markers.initial(value), meaning and (value .. ' · ' .. meaning) or value })
+      seen[value] = true
+    end
+  end
+  return section
+end
+
 function M.content()
   local content = layout.content('agenda', 'Agenda', left, right)
+  layout.append_sections(content, 'agenda', { symbols }, { state_legend() })
   return vim.list_extend(content, {
     '',
-    '  __Calendar overview__',
-    '  `Actual` shows Closed and Clock records. `Both` adds plans.',
-    '  `>` marks today. Each date appears on its first row.',
-    '  States use initials. Filter with full names like `todo="DONE"`.',
-    '  `Plan` is scheduled. `Plan -1d` was planned for yesterday.',
-    '  `Due` marks a deadline. `za` folds a day or a month.',
+    '  Lists show date symbols after the title, once per source.',
+    '  Initials can repeat. Filter by full name, e.g. `todo="NEXT"`.',
+    '  Use full category names in filters, even when shortened.',
     '',
     '  __List layouts__',
     '  `Category `  Group entries by category, then by relative path.',

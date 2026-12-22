@@ -21,6 +21,38 @@ its configured default. Press =/= and enter =urgent= to match that tag,
 a file tag or a category with that name, even when tags are hidden.
 Press =<Enter>= to visit a result and =h= to see the shortcuts.
 
+** Read symbols and state initials
+
+Press =h= or =g?= in any agenda view to see the symbols and the states in
+=org_todo_keywords=. Read the initial before the title as the current
+task state. The date symbols tell you which timestamps the task contains.
+
+#+begin_example
+├─ N Write proposal → !
+├─ T Choose a venue
+└─ D Review draft → ✓
+#+end_example
+
+Here the proposal is scheduled and has a deadline. The review has a plan
+and a recorded completion date. Lists show each symbol once per headline
+even if it contains several matching timestamps. In the calendar the same
+symbols appear beside the time of each occurrence.
+
+| Initial | Example keyword | Meaning            |
+|---------+-----------------+--------------------|
+| N       | NEXT            | Next action        |
+| A       | ACTIVE          | In progress        |
+| T       | TODO            | To do              |
+| W       | WATCH           | Monitor            |
+| S       | SOMEDAY         | Consider later     |
+| W       | WAITING         | Waiting for input  |
+| D       | DONE            | Completed          |
+| C       | CANCELLED       | Cancelled          |
+
+Initials follow the first character of the keyword, including custom
+states. For example, =WATCH(w)= and =WAITING(i)= both display =W=.
+Use ~todo="WAITING"~ in the filter to select only WAITING tasks.
+
 * Read the calendar
 
 Use =vw=, =vm= or =vy= to scan a week, month or year. The header shows the
@@ -32,22 +64,30 @@ for CANCELLED. An entry without a state leaves that column blank.
 #+begin_example
 Month  2026-12-21 – 2027-01-20 [Plan] [Repeats: Smart]
 December 2026
-> 12-21 Mon  08:00-09:00  Record    Work Track
-             14:00-18:00  cmu400  N Test [Due in 3d]
-  12-23 Wed  Plan         MEMO      Renew subscription
-  12-24 Thu  Due          cmu400  N Test
+> 12-21 Mon  ○ 08:00-09:00  Record    Work Track
+             → 14:00-18:00  cmu400  N Test [Due in 3d]
+  12-23 Wed  →              MEMO      Renew subscription
+  12-24 Thu  !              cmu400  N Test
 January 2027
-  01-10 Sun  Plan         MEMO      Pay rent
+  01-10 Sun  →              MEMO      Pay rent
 #+end_example
 
-=Plan= means scheduled without a time. =Plan -1d= means the task was
-scheduled for yesterday and is still open. =Due= marks a deadline. A
-deadline with a time shows the time on the left and =[Due]= after the
-title. Press =vD= to hide advance reminders like =[Due in 3d]=.
+=→= without a time means a task is scheduled for that date. =→ -1d=
+means the task was scheduled for yesterday and is still open. A deadline
+uses =!=. When the calendar combines a plan and a deadline reminder,
+the reminder follows the title. Press =vD= to hide advance reminders
+like =[Due in 3d]=.
 
 Week view includes empty dates. Month and year views skip empty dates and
 group entries by month. Use =za= on a month heading or a date with multiple
 rows to toggle its fold. Use =vd= on an entry to see that day in detail.
+
+In week, month and year views, consecutive entries with the same category
+share one label until the category or date changes. A category such as
+=daily/2026-06-15= appears as =daily= on June 15 and =daily/06-15= on
+other dates in 2026. Long labels keep both ends and fit in 16 display
+columns. Filters still use the full category. Priorities such as =[#A]=
+follow the title so one priority does not shift every other title.
 
 ** Compare plans and recorded work
 :PROPERTIES:
@@ -60,16 +100,16 @@ Changing dates, switching spans and refreshing keep the mode and your
 =/= filter. A new calendar starts in Plan.
 
 Use Plan to check your schedule, Actual to review recorded work, and Both
-to see how they compare. In Both, the column after the date tells you why
-each row appears.
+to see how they compare. In Actual and Both, clock intervals appear as
+plain time ranges. The other entries have a mark before the time.
 
-| Row    | Source                             | Visible in         |
-|--------+------------------------------------+--------------------|
-| Plan   | =SCHEDULED= date or time           | Plan and Both      |
-| Due    | =DEADLINE= date or reminder        | Plan and Both      |
-| Event  | Ordinary active timestamp =<...>=  | Plan and Both      |
-| Closed | =CLOSED= timestamp                 | Actual and Both    |
-| Clock  | =CLOCK= interval in =:LOGBOOK:=    | Actual and Both    |
+| Mark  | Source                             | Calendar modes       |
+|-------+------------------------------------+----------------------|
+| Blank | =CLOCK= interval in =:LOGBOOK:=    | Actual and Both      |
+| =✓=   | =CLOSED= timestamp                 | Actual and Both      |
+| =→=   | =SCHEDULED= date or time           | Plan and Both        |
+| =!=   | =DEADLINE= date or reminder        | Plan and Both        |
+| =○=   | Ordinary active timestamp =<...>=  | Plan and Both        |
 
 For example, this task was scheduled for Wednesday. Work on it crossed
 midnight on Thursday and the task was closed on Friday morning.
@@ -87,10 +127,10 @@ In the February month view, switch to Both to see all four rows.
 
 #+begin_example
 February 2026
-  02-25 Wed  Plan                 Work  D Fix DPL
-  02-26 Thu  Clock   23:30-24:00  Work  D Fix DPL
-  02-27 Fri  Clock   00:00-00:20  Work  D Fix DPL
-             Closed  09:56        Work  D Fix DPL
+  02-25 Wed  →              Work  D Fix DPL
+  02-26 Thu    23:30-24:00  Work  D Fix DPL
+  02-27 Fri    00:00-00:20  Work  D Fix DPL
+             ✓ 09:56              D Fix DPL
 #+end_example
 
 The =D= on every row reflects the headline's current DONE state. Only

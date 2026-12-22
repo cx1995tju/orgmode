@@ -1470,12 +1470,17 @@ Open the agenda menu and choose which entries to show.
 - `M` matches tags and properties. `S` searches text.
 
 In a list, use `/` to narrow the results and `vg` to change the layout. See
-|orgmode-org_agenda_cycle_grouping| for examples. Lists and calendars show the
-first character of each state, such as `N` for NEXT, `D` for DONE and `C` for
-CANCELLED. Use the full name in filters, for example `todo="ACTIVE"`.
-Tags are hidden by default and
-remain searchable. Press `h` for help or `<Enter>` to visit the selected
-headline or file.
+|orgmode-org_agenda_cycle_grouping| for examples. Press `h` or `g?` for the
+symbol legend and your configured state initials. Lists and calendars show
+the first character of each state. Common examples include `N` (NEXT),
+`A` (ACTIVE), `T` (TODO), `S` (SOMEDAY), `D` (DONE) and `C` (CANCELLED).
+WATCH and WAITING both use `W`. Use the full name in filters, for example
+`todo="WAITING"`.
+
+Lists show date symbols after the title, once per source. The calendar
+shows them before the time. See |orgmode-org_agenda_cycle_calendar_mode|
+for the legend. Tags are hidden by default and remain searchable. Press
+`<Enter>` to visit the selected headline or file.
 
 
 org_capture                                              *orgmode-org_capture*
@@ -1571,10 +1576,16 @@ org_agenda_cycle_calendar_mode         *orgmode-org_agenda_cycle_calendar_mode*
 
 Press `va` to cycle through Plan, Actual and Both in the calendar.
 
-- Plan shows scheduled entries, deadlines and ordinary active timestamps.
-- Actual shows `CLOSED` dates and `CLOCK` intervals from `:LOGBOOK:`.
-  An open clock ends at `now`. Overnight clocks split at midnight.
-- Both combines these rows and labels them Plan, Due, Event, Closed or Clock.
+- Plan uses `→` for scheduled tasks, `!` for deadlines and reminders, and
+  `○` for events with an ordinary active timestamp.
+- Actual marks `CLOSED` dates with `✓`. Unmarked time ranges are `CLOCK`
+  entries from `:LOGBOOK:`. An open clock ends at `now`. Overnight clocks
+  split at midnight.
+- Both combines Plan and Actual using the same symbols.
+
+In week, month and year views, consecutive entries in the same category
+share a label within each day. Use the full category name when filtering.
+Priorities appear after the title.
 
 The state initial reflects the current headline. A DONE state alone does
 not supply a completion date. Both square and angle brackets work for
@@ -1607,8 +1618,8 @@ org_agenda_toggle_deadline_warnings  *orgmode-org_agenda_toggle_deadline_warning
 
 When a scheduled task has a deadline reminder, the calendar puts the
 reminder after the title. The left column shows the scheduled time on the
-planned day. If the task remains open, `Plan -1d` means it was scheduled
-yesterday. For example, `Plan -1d  N Review [Due in 2d]` means the
+planned day. If the task remains open, `→ -1d` means it was scheduled
+yesterday. For example, `→ -1d  N Review [Due in 2d]` means the
 review was planned for yesterday and is due in two days.
 
 Press `vD` to hide advance deadline reminders under today. Press it again
@@ -3314,6 +3325,8 @@ The following highlight groups are used:
 - `@org.agenda.scheduled` highlights scheduled labels.
 - `@org.agenda.scheduled_past` highlights missed plans.
 - `@org.agenda.deadline` highlights due and overdue labels.
+- `@org.agenda.deadline.marker` gives `!` a bright red background in dark
+  themes and red text in light themes.
 - `@org.agenda.deadline.upcoming` highlights upcoming deadline reminders.
 - `@org.agenda.time_grid` highlights time grid lines.
 - `@org.footnote`: Highlight for footnote definition - linked to `@markup.link.url`

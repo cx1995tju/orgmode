@@ -42,12 +42,12 @@ describe('Agenda calendar shortcuts', function()
         agenda:open_by_key('a'):wait()
         assert.are.same({
           day:format('%A %d %B %Y') .. '  ·  01-Record',
-          '  08:00-09:00  Work Track',
-          '  09:30        开发',
-          '  14:00-18:00  仿真',
-          '  14:00-18:00  开发',
-          '  19:00-20:00  仿真',
-          '  19:00-20:00  开发',
+          '  ○ 08:00-09:00  Work Track',
+          '  ○ 09:30        开发',
+          '  ○ 14:00-18:00  仿真',
+          '  ○ 14:00-18:00  开发',
+          '  ○ 19:00-20:00  仿真',
+          '  ○ 19:00-20:00  开发',
         }, vim.api.nvim_buf_get_lines(0, 1, -1, false))
         for _, row in ipairs({ 4, 6, 8 }) do
           vim.api.nvim_win_set_cursor(0, { row, 0 })
@@ -88,22 +88,22 @@ describe('Agenda calendar shortcuts', function()
       local function check()
         orgmode.agenda:agenda({ span = 'day', from = today }):wait()
         assert.are.same({
-          '  08:00  C      Cancelled task',
-          '  09:00  D      Finished task',
-          '  10:00  N [#A] Next task',
-          '  11:00         Meeting',
+          '  ○ 08:00  C      Cancelled task',
+          '  ○ 09:00  D      Finished task',
+          '  ○ 10:00  N [#A] Next task',
+          '  ○ 11:00         Meeting',
         }, vim.api.nvim_buf_get_lines(0, 2, -1, false))
         local view = orgmode.agenda.views[1]
         assert.are.equal('CANCELLED', (view:get_line(3).headline:get_todo()))
         assert.are.equal('DONE', (view:get_line(4).headline:get_todo()))
         view:rerender_agenda_line(view:get_line(3), view:get_line(4).headline)
-        assert.are.equal('  08:00  D      Finished task', vim.fn.getline(3))
+        assert.are.equal('  ○ 08:00  D      Finished task', vim.fn.getline(3))
         view:rerender_agenda_line(view:get_line(5), view:get_line(6).headline)
-        assert.are.equal('  08:00  D Finished task', vim.fn.getline(3))
-        assert.are.equal('  11:00    Meeting', vim.fn.getline(6))
+        assert.are.equal('  ○ 08:00  D Finished task', vim.fn.getline(3))
+        assert.are.equal('  ○ 11:00    Meeting', vim.fn.getline(6))
         view:rerender_agenda_line(view:get_line(4), view:get_line(6).headline)
-        assert.are.equal('  08:00  Meeting', vim.fn.getline(3))
-        assert.are.equal('  11:00  Meeting', vim.fn.getline(6))
+        assert.are.equal('  ○ 08:00  Meeting', vim.fn.getline(3))
+        assert.are.equal('  ○ 11:00  Meeting', vim.fn.getline(6))
       end
       if source == 'index' then
         check()
@@ -143,14 +143,14 @@ describe('Agenda calendar shortcuts', function()
       orgmode.files:load():wait()
       local function check()
         orgmode.agenda:open_by_key('a'):wait()
-        local scheduled = '  12:00-13:00  cmu400     N eth<->cx 测试'
+        local scheduled = '  → 12:00-13:00  cmu400     N eth<->cx 测试'
         local function check_rows(reminder)
           assert.are.same({
-            '  08:00-09:00  01-Record    Work Track',
+            '  ○ 08:00-09:00  01-Record    Work Track',
             scheduled .. reminder,
-            '  13:00        cmu400     N Review [Due today]',
-            '  13:30        cmu400     N Report [Overdue 2d]',
-            '  14:00-18:00  cmu400     N RoCEv2 理解',
+            '  → 13:00        cmu400     N Review [Due today]',
+            '  → 13:30        cmu400     N Report [Overdue 2d]',
+            '  ○ 14:00-18:00  cmu400     N RoCEv2 理解',
           }, vim.api.nvim_buf_get_lines(0, 2, -1, false))
         end
         check_rows(' [Due in 3d]')
@@ -190,13 +190,13 @@ describe('Agenda calendar shortcuts', function()
         orgmode.agenda:open_by_key('a'):wait()
         local function check_rows(reminder)
           local rows = vim.api.nvim_buf_get_lines(0, 2, -1, false)
-          assert.are.equal('  16:00     N Call [Due today · Plan -2d]', rows[1])
+          assert.are.equal('  ! 16:00  N Call [Due today · → -2d]', rows[1])
           table.sort(rows)
           assert.are.same({
-            '  16:00     N Call [Due today · Plan -2d]',
-            '  Plan -1d  N 测试' .. reminder,
-            '  Plan -3d  N Review [Due today]',
-            '  Plan -4d  N Report [Overdue 1d]',
+            '  ! 16:00  N Call [Due today · → -2d]',
+            '  → -1d    N 测试' .. reminder,
+            '  → -3d    N Review [Due today]',
+            '  → -4d    N Report [Overdue 1d]',
           }, rows)
         end
         check_rows(' [Due in 2d]')
@@ -302,13 +302,13 @@ describe('Agenda calendar shortcuts', function()
       local agenda = orgmode.agenda
       local expected = {
         'December 2026',
-        '> 12-21 Mon  08:00-09:00  Record      Work Track',
-        '             14:00-18:00  cmu400    N 测试 [Due in 3d]',
-        '  12-24 Thu  Due          cmu400    N 测试',
-        '  12-26 Sat  Plan         财务管理    每周记账',
+        '> 12-21 Mon  ○ 08:00-09:00  Record      Work Track',
+        '             → 14:00-18:00  cmu400    N 测试 [Due in 3d]',
+        '  12-24 Thu  !              cmu400    N 测试',
+        '  12-26 Sat  →              财务管理    每周记账',
         'January 2027',
-        '  01-10 Sun               财务管理    房租',
-        '  01-14 Thu  16:00        cmu400    N Review [Due]',
+        '  01-10 Sun  ○              财务管理    房租',
+        '  01-14 Thu  ! 16:00        cmu400    N Review',
       }
       for _, span in ipairs({ 'month', 'year' }) do
         agenda:agenda({ span = span, from = from }):wait()
@@ -355,10 +355,10 @@ describe('Agenda calendar shortcuts', function()
       assert.are.same({}, highlight_at(3, '测试'))
       assert.are.same({ '@org.agenda.deadline.upcoming' }, highlight_at(3, '[Due in 3d]'))
       assert.are.same({ '@org.agenda.day' }, highlight_at(6, '12-24'))
-      assert.are.same({ '@org.agenda.deadline' }, highlight_at(6, 'Due'))
+      assert.are.same({ '@org.agenda.deadline.marker' }, highlight_at(6, '!'))
       assert.are.same({}, highlight_at(6, '测试'))
       assert.are.same({ '@org.agenda.weekend' }, highlight_at(8, '12-26'))
-      assert.are.same({ '@org.agenda.scheduled' }, highlight_at(8, 'Plan'))
+      assert.are.same({ '@org.agenda.scheduled' }, highlight_at(8, '→'))
       assert.are.same({}, highlight_at(8, '每周记账'))
     end)
   end)
@@ -374,13 +374,15 @@ describe('Agenda calendar shortcuts', function()
     })
     orgmode.files:load():wait()
     orgmode.agenda:agenda({ span = 'day', from = day }):wait()
-    assert.are.equal('  08:00-09:00  研究  First', vim.fn.getline(3))
-    assert.matches('^  09:00 ', vim.fn.getline(4))
-    assert.are.equal('  10:00-11:00  AI    Second', vim.fn.getline(5))
+    assert.are.equal('  ○ 08:00-09:00  研究  First', vim.fn.getline(3))
+    assert.matches('^    09:00 ', vim.fn.getline(4))
+    assert.are.equal('  ○ 10:00-11:00  AI    Second', vim.fn.getline(5))
   end)
 
   it('opens shortcut help with h and g? in calendar and list views', function()
-    helpers.create_agenda_files({ { filename = 'tasks.org', content = { '* TODO Plan' } } })
+    helpers.create_agenda_files({ { filename = 'tasks.org', content = { '* TODO Plan' } } }, {
+      org_todo_keywords = { 'NEXT(n)', 'TODO(t)', 'WATCH(w)', 'REVIEW(r)', '|', 'WAITING(i)', 'DONE(d)' },
+    })
     orgmode.files:load():wait()
     for _, key in ipairs({ 'a', 'T' }) do
       orgmode.agenda:open_by_key(key):wait()
@@ -392,6 +394,13 @@ describe('Agenda calendar shortcuts', function()
         assert.is_true(vim.fn.search('va.*Plan.*Actual.*Both', 'nw') > 0)
         assert.is_true(vim.fn.search('vD.*deadline', 'nw') > 0)
         assert.is_true(vim.fn.search('vt.*Show / hide tags', 'nw') > 0)
+        for _, pair in ipairs({
+          { '→', 'SCHEDULED' }, { '!', 'DEADLINE' }, { '○', 'Event' }, { '✓', 'CLOSED' }, { 'blank', 'CLOCK' },
+          { 'N', 'NEXT' }, { 'T', 'TODO' }, { 'W', 'WATCH' }, { 'W', 'WAITING' }, { 'R', 'REVIEW' }, { 'D', 'DONE' },
+        }) do
+          local pattern = ('`%s *`  %s'):format(pair[1], pair[2])
+          assert.is_true(vim.fn.search(pattern, 'nw') > 0, pattern)
+        end
         assert.is_true(vim.fn.search('Category.*relative path', 'nw') > 0)
         assert.is_true(vim.fn.search('Directory.*subtrees', 'nw') > 0)
         assert.is_true(vim.fn.search('Flat.*TODO state', 'nw') > 0)

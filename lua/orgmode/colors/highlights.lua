@@ -107,6 +107,13 @@ function M.define_agenda_colors()
   define('scheduled_past', { fg = dark and '#DAB47F' or '#855308', ctermfg = dark and 180 or 94 })
   define('deadline.upcoming', { link = '@org.agenda.scheduled_past' })
   define('deadline', { fg = dark and '#E69482' or '#A03A32', ctermfg = dark and 174 or 124, bold = true })
+  define('deadline.marker', {
+    fg = dark and '#100808' or '#C62828',
+    bg = dark and '#FF5F5F' or nil,
+    ctermfg = dark and 16 or 160,
+    ctermbg = dark and 203 or nil,
+    bold = true,
+  })
 end
 
 function M.define_org_todo_keyword_colors()

@@ -31,6 +31,41 @@ end
 
 describe('Agenda dispatcher', function()
   for _, source in ipairs({ 'index', 'parsed files' }) do
+    it('shows each date source once in task lists using ' .. source, function()
+      helpers.create_agenda_files({
+        {
+          filename = 'dates.org',
+          content = {
+            '#+CATEGORY: Work',
+            '* DONE Review :topic:',
+            'CLOSED: [2026-02-27 Fri 09:56] SCHEDULED: <2026-02-25 Wed> DEADLINE: <2026-02-28 Sat>',
+            '<2026-02-25 Wed 09:00> <2026-02-26 Thu 16:00>',
+            '* DONE Plain',
+            '[2026-02-25 Wed 16:00]',
+          },
+        },
+      }, { org_todo_keywords = { 'TODO', '|', 'DONE' } })
+      with_source(source, function()
+        orgmode.agenda:open_by_key('L'):wait()
+        for _ = 1, 3 do
+          local row = vim.fn.search('D Review → ! ○ ✓$', 'nw')
+          assert.is_true(row > 0)
+          local line = orgmode.agenda.views[1]:get_line(row)
+          local marked = {}
+          for _, token in ipairs(line.tokens) do
+            if token.hl_group == '@org.agenda.deadline.marker' then
+              table.insert(marked, token.content)
+            end
+          end
+          assert.are.same({ '!' }, marked)
+          assert.is_true(vim.fn.search('D Plain$', 'nw') > 0)
+          vim.cmd('normal vg')
+        end
+        vim.cmd('normal vt')
+        assert.are.same({ ':topic:' }, right_tags('Review → ! ○ ✓$'))
+      end)
+    end)
+
     it('opens the calendar and outline views using ' .. source, function()
       local paths = helpers.create_agenda_files({
         {
@@ -97,15 +132,15 @@ describe('Agenda dispatcher', function()
           assert.are.same(expected, outline(), key)
         end
         check('n', {
-          'Tasks:', '├─ a.org', '│  ├─ N Plan', '│  └─ N Other', '└─ c.org', '   └─ N Review',
+          'Tasks:', '├─ a.org', '│  ├─ N Plan', '│  └─ N Other →', '└─ c.org', '   └─ N Review',
           'Remote:', '└─ N Remote task',
         })
         check('A', {
-          'Tasks:', '├─ a.org', '│  ├─ N Plan', '│  │  └─ A Ship', '│  ├─ N Other', '│  └─ A Independent',
+          'Tasks:', '├─ a.org', '│  ├─ N Plan', '│  │  └─ A Ship', '│  ├─ N Other →', '│  └─ A Independent',
           '└─ c.org', '   └─ N Review', '      └─ A Deliver', 'Remote:', '└─ N Remote task',
         })
         check('t', {
-          'Tasks:', '├─ a.org', '│  ├─ N Other', '│  ├─ A Independent', '│  └─ W Project',
+          'Tasks:', '├─ a.org', '│  ├─ N Other →', '│  ├─ A Independent', '│  └─ W Project',
           '│     ├─ N Plan', '│     │  └─ A Ship', '│     └─ S Later',
           '└─ c.org', '   └─ N Review', '      └─ A Deliver',
           'Remote:', '└─ N Remote task',
@@ -114,7 +149,7 @@ describe('Agenda dispatcher', function()
         orgmode.agenda:render()
         assert.are.same({ 'Tasks:', '└─ W Project', '   └─ A Ship' }, outline())
         check('T', {
-          'Tasks:', '├─ a.org', '│  ├─ N Other', '│  ├─ A Independent', '│  ├─ W Project',
+          'Tasks:', '├─ a.org', '│  ├─ N Other →', '│  ├─ A Independent', '│  ├─ W Project',
           '│  │  ├─ T Hidden bridge', '│  │  │  └─ N Plan', '│  │  │     └─ A Ship',
           '│  │  └─ S Later', '│  └─ W Approval', '└─ c.org', '   └─ N Review',
           '      └─ A Deliver', 'Remote:', '└─ N Remote task',

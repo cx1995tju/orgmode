@@ -4,6 +4,7 @@ local Files = require('orgmode.files')
 local AgendaLine = require('orgmode.agenda.view.line')
 local AgendaFilter = require('orgmode.agenda.filter')
 local AgendaLineToken = require('orgmode.agenda.view.token')
+local markers = require('orgmode.agenda.markers')
 local build_file_tree = require('orgmode.agenda.file_tree')
 local utils = require('orgmode.utils')
 local agenda_highlights = require('orgmode.colors.highlights')
@@ -289,7 +290,7 @@ function OrgAgendaTodosType:_build_line(headline, metadata)
   local todo, _, todo_type = headline:get_todo()
   if todo then
     line:add_token(AgendaLineToken:new({
-      content = vim.fn.strcharpart(todo, 0, 1),
+      content = markers.initial(todo),
       hl_group = hl_map[todo] or hl_map[todo_type],
     }))
   end
@@ -317,6 +318,14 @@ function OrgAgendaTodosType:_build_line(headline, metadata)
     add_markup_to_headline = (rawget(headline, '_data') == nil and not is_file_level) and headline or nil,
   }))
 
+  if not is_file_level then
+    for _, kind in ipairs(markers.for_headline(headline)) do
+      line:add_token(AgendaLineToken:new({
+        content = markers.source[kind],
+        hl_group = markers.highlights[kind] or '@org.agenda.calendar.category',
+      }))
+    end
+  end
   if not self.remove_tags then
     line:add_tags()
   end

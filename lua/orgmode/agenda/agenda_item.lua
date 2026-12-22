@@ -1,6 +1,7 @@
 local Highlights = require('orgmode.colors.highlights')
 local hl_map = Highlights.get_agenda_hl_map()
 local config = require('orgmode.config')
+local markers = require('orgmode.agenda.markers')
 local FUTURE_DEADLINE_AS_WARNING_DAYS = math.floor(config.org_deadline_warning_days / 2)
 local function add_padding(datetime)
   if datetime:len() >= 10 then
@@ -28,6 +29,7 @@ end
 ---@field deadline_note? OrgAgendaLineTokenOpts
 ---@field todo_initial string
 ---@field priority_label string
+---@field category_label string
 ---@field todo_hl_group? string
 ---@field priority_hl_group? string
 ---@field index number
@@ -102,22 +104,19 @@ function AgendaItem:_generate_data()
   self.label, self.deadline_note = self:_generate_label()
 end
 
--- In Both, keep the source of each row separate from its time. The TODO
+-- Keep the source of each row separate from its time. The TODO
 -- keyword describes the current headline and can be identical on every row.
 ---@return string kind
 ---@return string label
-function AgendaItem:calendar_columns(show_kind)
+function AgendaItem:calendar_columns()
   if self.actual then
     return self.actual.kind, self.actual.label
-  end
-  if not show_kind then
-    return '', vim.trim(self.label)
   end
   if self.headline_date:is_none() then
     return 'Event', vim.trim(self.label)
   end
   if self.is_same_day and self.real_date:has_time() then
-    return self.headline_date:is_deadline() and 'Due' or 'Plan', self:_format_time(self.headline_date)
+    return self.headline_date:is_deadline() and 'Due' or 'Plan', vim.trim(self:_time_label())
   end
   local scheduled = self.headline_date:is_scheduled() and self or self.companion
   if scheduled then
@@ -294,7 +293,8 @@ function AgendaItem:_generate_label()
   local status = deadline:_deadline_status()
   if deadline.is_same_day and deadline.real_date:has_time() then
     -- A timed deadline occupies the time column, so move the plan into the note.
-    status = status .. ' · ' .. label:gsub(':$', '')
+    local offset = scheduled.is_same_day and '' or (' %+dd'):format(scheduled.headline_date:diff(self.date))
+    status = status .. ' · ' .. markers.source.Plan .. offset
     label = vim.trim(deadline:_time_label())
   end
   return label, { content = '[' .. status .. ']', hl_group = deadline:get_hlgroup() }
@@ -385,7 +385,7 @@ end
 function AgendaItem:prepare_task_columns()
   local todo_hl, todo = self:get_todo_hlgroup()
   local priority_hl, priority = self:get_priority_hlgroup()
-  self.todo_initial = todo and vim.fn.strcharpart(todo, 0, 1) or ''
+  self.todo_initial = todo and markers.initial(todo) or ''
   self.priority_label = priority and ('[#%s]'):format(priority) or ''
   self.todo_hl_group = todo_hl
   self.priority_hl_group = priority_hl
