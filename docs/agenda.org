@@ -89,6 +89,35 @@ other dates in 2026. Long labels keep both ends and fit in 16 display
 columns. Filters still use the full category. Priorities such as =[#A]=
 follow the title so one priority does not shift every other title.
 
+** Choose which repeats to show
+
+Press =vr= to cycle through *Smart → All → First*. New calendars start in
+Smart. The header shows the repeat mode in Plan and Both.
+
+- Smart limits frequent repeats in longer views, including the first date.
+  The limits use today's date even when you browse another period.
+- All shows every occurrence in the displayed range.
+- First shows only the date written in each repeating timestamp. If that
+  date is outside the view, the series does not appear.
+
+| Repeat interval | View length | Smart shows occurrences in |
+|-----------------+-------------+----------------------------|
+| =+1d=           | 2+ days     | Today                      |
+| =+1w= or =+7d=  | 8+ days     | The current week           |
+| =+1m=           | 32+ days    | The current month          |
+
+Shorter views and other intervals have no extra Smart restrictions.
+The same limits apply to =++= and =.+= repeaters. Smart respects
+=org_agenda_show_future_repeats=. All overrides that limit.
+
+Suppose a daily routine starts on Monday and today is Wednesday. In this
+week's view, Smart shows Wednesday, All shows all seven days and First
+shows Monday. If completing a task moves its timestamp, First follows
+the new date.
+
+Separate one-off timestamps on the same headline stay visible. Repeat
+modes do not affect recorded work (=CLOSED= and =CLOCK=).
+
 ** Compare plans and recorded work
 :PROPERTIES:
 :CUSTOM_ID: calendar-modes

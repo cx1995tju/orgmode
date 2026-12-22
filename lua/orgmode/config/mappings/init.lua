@@ -75,7 +75,7 @@ return {
     org_agenda_cycle_repeats = m.action('agenda.cycle_repeats', {
       opts = {
         desc = 'org cycle calendar repeats',
-        help_desc = 'Repeats  Smart → All → None',
+        help_desc = 'Repeats  Smart → All → First',
       },
     }),
     org_agenda_week_view = m.action(

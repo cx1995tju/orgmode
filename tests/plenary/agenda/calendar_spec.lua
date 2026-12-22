@@ -433,7 +433,15 @@ describe('Agenda calendar shortcuts', function()
         assert.are.equal('orghelp', vim.bo.filetype)
         assert.is_true(vim.fn.search('oo.*Follow Org link under cursor', 'nw') > 0)
         assert.is_true(vim.fn.search('vg.*Lists.*Category', 'nw') > 0)
-        assert.is_true(vim.fn.search('vr.*Smart.*All.*None', 'nw') > 0)
+        assert.is_true(vim.fn.search('vr.*Smart.*All.*First', 'nw') > 0)
+        local help = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\n')
+        for _, rule in ipairs({
+          'Limit frequent repeats in longer views',
+          '2+ days · today only', '8+ days · this week only', '32+ days · this month only',
+          'Show only the date in the timestamp', 'One-off dates, CLOSED and CLOCK are unaffected.',
+        }) do
+          assert.is_not_nil(help:find(rule, 1, true), rule)
+        end
         assert.is_true(vim.fn.search('va.*Plan.*Actual.*Both', 'nw') > 0)
         assert.is_true(vim.fn.search('vD.*deadline', 'nw') > 0)
         assert.is_true(vim.fn.search('vt.*Show / hide tags', 'nw') > 0)

@@ -45,6 +45,20 @@ local symbols = {
   { '[#A]', 'Priority A' },
 }
 
+local repeat_modes = {
+  'Calendar repeats · Plan and Both',
+  { 'Smart', 'Limit frequent repeats in longer views' },
+  { 'All', 'Show every occurrence in view' },
+  { 'First', 'Show only the date in the timestamp' },
+}
+
+local smart_limits = {
+  'Smart limits by view length',
+  { '+1d', '2+ days · today only' },
+  { '+1w / +7d', '8+ days · this week only' },
+  { '+1m', '32+ days · this month only' },
+}
+
 local state_meanings = {
   NEXT = 'Next action',
   ACTIVE = 'In progress',
@@ -71,11 +85,18 @@ end
 function M.content()
   local content = layout.content('agenda', 'Agenda', left, right)
   layout.append_sections(content, 'agenda', { symbols }, { state_legend() })
-  return vim.list_extend(content, {
+  vim.list_extend(content, {
     '',
     '  Lists show date symbols after the title, once per source.',
     '  Initials can repeat. Filter by full name, e.g. `todo="NEXT"`.',
     '  Use full category names in filters, even when shortened.',
+  })
+  layout.append_sections(content, 'agenda', { repeat_modes }, { smart_limits })
+  return vim.list_extend(content, {
+    '',
+    '  Smart uses today even when browsing. Its limits include the first date.',
+    '  First hides a series if its start date is outside the view.',
+    '  One-off dates, CLOSED and CLOCK are unaffected.',
     '',
     '  __List layouts__',
     '  `Category `  Group entries by category, then by relative path.',

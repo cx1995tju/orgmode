@@ -21,7 +21,7 @@ end
 
 describe('Calendar repeats', function()
   for _, source in ipairs({ 'index', 'parsed files' }) do
-    it('cycles Smart, All and None without losing ordinary timestamps using ' .. source, function()
+    it('cycles Smart, All and First without losing ordinary timestamps using ' .. source, function()
       local today = Date.today()
       local monday = today:start_of('week')
       local previous = monday:subtract({ week = 1 })
@@ -51,15 +51,16 @@ describe('Calendar repeats', function()
         assert.matches('Repeats: Smart', vim.fn.getline(1))
         assert.are.same({ today:format('%Y-%m-%d') }, smart.Routine)
         assert.are.same({ monday:format('%Y-%m-%d') }, smart.Weekly)
-        assert.are.equal(2, #smart.Mixed)
+        assert.are.same({ monday:format('%Y-%m-%d'), today:format('%Y-%m-%d') }, smart.Mixed)
         vim.cmd('normal vD')
         vim.cmd('normal vr')
         assert.matches('Repeats: All.*warnings hidden', vim.fn.getline(1))
         assert.are.equal(7, #occurrences().Routine)
         assert.are.equal(8, #occurrences().Mixed)
         vim.cmd('normal vr')
-        assert.matches('Repeats: None', vim.fn.getline(1))
-        assert.are.same({ Mixed = { monday:format('%Y-%m-%d') } }, occurrences())
+        assert.matches('Repeats: First', vim.fn.getline(1))
+        -- Monday has both the original repeat and a separate appointment.
+        assert.are.same({ Mixed = { monday:format('%Y-%m-%d'), monday:format('%Y-%m-%d') } }, occurrences())
         vim.cmd('normal vr')
         assert.are.same(smart, occurrences())
         assert.are.equal('focus', agenda.filters.value)
@@ -81,6 +82,70 @@ describe('Calendar repeats', function()
       end
     end)
   end
+
+  it('shows only the written start date in First when browsing a future week', function()
+    local monday = Date.today():start_of('week'):add({ week = 1 })
+    local friday = monday:add({ day = 4 })
+    helpers.create_agenda_files({
+      {
+        filename = 'new-routine.org',
+        content = {
+          '* Routine', friday:format('<%Y-%m-%d %a 08:00-09:00 +1d>'),
+          '* Ongoing', monday:subtract({ week = 2 }):format('<%Y-%m-%d %a ++1d>'),
+        },
+      },
+    }, { org_agenda_use_time_grid = false, org_agenda_show_future_repeats = true })
+    orgmode.files:load():wait()
+    assert.are.same({}, open('week', monday))
+    vim.cmd('normal vr')
+    assert.are.equal(3, #occurrences().Routine)
+    assert.are.equal(7, #occurrences().Ongoing)
+    vim.cmd('normal vr')
+    assert.are.same({ Routine = { friday:format('%Y-%m-%d') } }, occurrences())
+    vim.cmd('normal vr')
+    assert.are.same({}, occurrences())
+  end)
+
+  it('shows the first weekly and monthly planning dates only in range', function()
+    local start = Date.today():start_of('year'):add({ year = 1 })
+    helpers.create_agenda_files({
+      {
+        filename = 'new-plans.org',
+        content = {
+          '* Weekly', start:format('SCHEDULED: <%Y-%m-%d %a 14:00 ++1w>'),
+          '* Seven days', start:format('<%Y-%m-%d %a +7d>'),
+          '* Monthly', start:format('DEADLINE: <%Y-%m-%d %a .+1m>'),
+        },
+      },
+    }, { org_agenda_use_time_grid = false, org_agenda_show_future_repeats = true })
+    orgmode.files:load():wait()
+    local first = { start:format('%Y-%m-%d') }
+    assert.are.same({}, open('year', start))
+    vim.cmd('normal vr')
+    vim.cmd('normal vr')
+    assert.are.same({ Weekly = first, ['Seven days'] = first, Monthly = first }, occurrences())
+  end)
+
+  it('does not carry repeating plans or deadline reminders onto today in First', function()
+    local today = Date.today()
+    helpers.create_agenda_files({
+      {
+        filename = 'reminders.org',
+        content = {
+          '* Earlier', today:subtract({ day = 1 }):format('SCHEDULED: <%Y-%m-%d %a +1d>'),
+          '* Later', today:add({ day = 1 }):format('DEADLINE: <%Y-%m-%d %a ++1w>'),
+          '* Today', today:format('SCHEDULED: <%Y-%m-%d %a 10:00 .+1d>'),
+          '* One-off', today:to_wrapped_string(true),
+        },
+      },
+    }, { org_agenda_use_time_grid = false })
+    orgmode.files:load():wait()
+    open('day', today)
+    vim.cmd('normal vr')
+    vim.cmd('normal vr')
+    local current = { today:format('%Y-%m-%d') }
+    assert.are.same({ Today = current, ['One-off'] = current }, occurrences())
+  end)
 
   it('overrides the configured repeat limit only while All is active', function()
     local today = Date.today()
@@ -137,6 +202,6 @@ describe('Calendar repeats', function()
     assert.are.equal(#year:get_range_until(year:add({ year = 1 })), #all.Daily)
     assert.are.equal(12, #all.Monthly)
     vim.cmd('normal vr')
-    assert.are.same({ Fixed = yearly.Fixed }, occurrences())
+    assert.are.same({ Fixed = yearly.Fixed, Yearly = yearly.Yearly, Monthly = yearly.Yearly }, occurrences())
   end)
 end)

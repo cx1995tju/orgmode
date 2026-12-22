@@ -923,7 +923,7 @@ Possible values:
 - ='next'= - Show only the next repeat
 
 Smart mode respects this limit, counting from the original timestamp.
-Use [[#org_agenda_cycle_repeats][vr]] in the calendar to show all occurrences or hide repeating entries.
+Use [[#org_agenda_cycle_repeats][vr]] to show all occurrences or only the written date.
 
 
 *** org_capture_templates
@@ -1568,20 +1568,27 @@ not supply a completion date. Both square and angle brackets work for
 :END:
 - Mapped to: =vr=
 
-Press =vr= to cycle through Smart, All and None. The calendar header shows
-the current mode. Refreshing, changing dates or switching spans keeps the
-mode. A new calendar opens in Smart mode.
+Press =vr= to cycle through Smart, All and First. Plan and Both show the
+repeat mode in the header. Refreshing or changing dates or spans keeps
+the mode. A new calendar opens in Smart mode.
 
-- Smart keeps daily events (=+1d=) on today in multi-day views, weekly
-  events (=+1w= or =+7d=) in this week in month and year views, and monthly
-  events (=+1m=) in this month in year views. Other intervals stay visible.
-  For numeric spans the thresholds are more than 1, 7 and 31 days.
-- All shows every occurrence in the visible dates, overriding
-  =org_agenda_show_future_repeats= for this view.
-- None hides repeating timestamps, including their original dates.
+- Smart limits frequent repeats, including the first date. In views of
+  2 or more days, daily events (=+1d=) appear only today. In views of
+  8 or more days, weekly events (=+1w= or =+7d=) appear only this week.
+  In views of 32 or more days, monthly events (=+1m=) appear only this
+  month. Smart respects =org_agenda_show_future_repeats=.
+- All shows every occurrence in the visible dates, overriding that limit.
+- First shows only the date written in each repeating timestamp. If the
+  date falls outside the view, the series does not appear. If completing
+  a task moves its timestamp, First follows the new date.
 
-The same rules apply to =++= and =.+= repeaters. A separate non-repeating
-timestamp under the same headline remains visible in every mode.
+Smart uses today's date even when browsing. If a daily routine starts
+next Friday, next week's view hides it in Smart. All shows Friday through
+Sunday. First shows Friday only.
+
+The same rules apply to =++= and =.+= repeaters. A separate one-off date
+on the same headline remains visible. Repeat modes do not affect =CLOSED=
+or =CLOCK= records.
 
 **** org_agenda_toggle_deadline_warnings
 :PROPERTIES:

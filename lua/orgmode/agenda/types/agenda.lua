@@ -60,7 +60,7 @@ local Promise = require('orgmode.utils.promise')
 ---@field hide_deadline_warnings boolean
 ---@field calendar_mode 'Plan'|'Actual'|'Both'
 ---@field source_width number
----@field repeat_mode 'Smart'|'All'|'None'
+---@field repeat_mode 'Smart'|'All'|'First'
 ---@field clock_report? OrgClockReport
 ---@field clock_report_view? OrgAgendaView
 ---@field sorting_strategy? OrgAgendaSortingStrategy[]
@@ -851,11 +851,14 @@ function OrgAgendaType:_get_agenda_days()
     end
     for _, date in ipairs(headline:get_valid_dates_for_agenda()) do
       local repeater = date:get_repeater()
-      if not repeater or self.repeat_mode ~= 'None' then
-        -- +, ++ and .+ differ on completion, not in the calendar.
-        local interval = repeater and repeater:match('%d+%a')
-        table.insert(headline_dates, { headline_date = date, headline = headline, window = windows[interval] })
-      end
+      -- +, ++ and .+ differ on completion, not in the calendar.
+      local interval = repeater and repeater:match('%d+%a')
+      table.insert(headline_dates, {
+        headline_date = date,
+        headline = headline,
+        window = windows[interval],
+        first_only = repeater and self.repeat_mode == 'First',
+      })
     end
   end
 
@@ -880,7 +883,10 @@ function OrgAgendaType:_get_agenda_days()
     local planning_rows = {}
     local hide_warnings = self.hide_deadline_warnings and day:is_today()
     for index, item in ipairs(headline_dates) do
-      -- Skip hidden occurrences before expanding potentially long repeat chains.
+      -- Check before creating reminders so First cannot carry a repeating plan onto today.
+      if item.first_only and not item.headline_date:is_same_day(day) then
+        goto continue
+      end
       if item.window and (day.timestamp < item.window.from or day.timestamp >= item.window.to) then
         goto continue
       end
@@ -919,7 +925,7 @@ function OrgAgendaType:toggle_deadline_warnings()
   self.hide_deadline_warnings = not self.hide_deadline_warnings
 end
 
-local next_repeat_mode = { Smart = 'All', All = 'None', None = 'Smart' }
+local next_repeat_mode = { Smart = 'All', All = 'First', First = 'Smart' }
 
 function OrgAgendaType:cycle_repeats()
   self.repeat_mode = next_repeat_mode[self.repeat_mode]
