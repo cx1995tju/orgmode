@@ -149,6 +149,10 @@ function OrgLinks:copy_link()
   utils.echo_info('Copied ' .. self.copied_link)
 end
 
+function OrgLinks:toggle_backlinks()
+  require('orgmode.org.links.backlinks').toggle(self.files)
+end
+
 function OrgLinks:paste_link()
   if not self.copied_link then
     return utils.echo_warning('Copy an Org link first')

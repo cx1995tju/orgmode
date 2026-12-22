@@ -206,6 +206,7 @@ local DefaultConfig = {
       org_open_or_create_link = false,
       org_copy_link = '<prefix>ly',
       org_paste_link = '<prefix>lp',
+      org_toggle_backlinks = '<prefix>lb',
       org_diary_today = false,
       org_diary_yesterday = false,
       org_diary_tomorrow = false,

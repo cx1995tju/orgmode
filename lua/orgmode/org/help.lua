@@ -50,7 +50,7 @@ local right = {
   {
     'Links, code and export',
     'org_open_at_point', 'org_open_or_create_link', 'org_copy_link', 'org_paste_link',
-    'org_insert_link', 'org_store_link', 'org_open_pdf', 'org_edit_special',
+    'org_insert_link', 'org_store_link', 'org_toggle_backlinks', 'org_open_pdf', 'org_edit_special',
     'org_babel_tangle', 'org_export',
   },
 }

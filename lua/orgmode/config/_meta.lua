@@ -135,6 +135,7 @@
 ---@field org_toggle_checkbox? OrgMappingValue Default: '<C-Space>'
 ---@field org_toggle_heading? OrgMappingValue Default: '<prefix>*'
 ---@field org_open_at_point? OrgMappingValue Default: '<prefix>o'
+---@field org_toggle_backlinks? OrgMappingValue Default: '<prefix>lb'
 ---@field org_open_or_create_link? OrgMappingValue Default: false
 ---@field org_copy_link? OrgMappingValue Default: '<prefix>ly'
 ---@field org_paste_link? OrgMappingValue Default: '<prefix>lp'

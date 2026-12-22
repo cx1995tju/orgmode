@@ -296,6 +296,9 @@ return {
     org_paste_link = m.action('links.paste_link', {
       opts = { desc = 'org paste ID link', help_desc = 'Paste copied ID link' },
     }),
+    org_toggle_backlinks = m.action('links.toggle_backlinks', {
+      opts = { desc = 'Toggle backlinks', help_desc = 'Toggle backlinks sidebar' },
+    }),
     org_diary_today = diary('open', 'Today', 0),
     org_diary_yesterday = diary('open', 'Yesterday', -1),
     org_diary_tomorrow = diary('open', 'Tomorrow', 1),

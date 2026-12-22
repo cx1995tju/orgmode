@@ -758,7 +758,7 @@ function Headline:get_parent_headline()
   end
 
   local headline = parent_section:field('headline')[1]
-  return Headline:new(headline, self.file)
+  return headline and Headline:new(headline, self.file) or nil
 end
 
 memoize('get_own_tags')

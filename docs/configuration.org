@@ -2241,6 +2241,40 @@ buffers in the current session without changing clipboard registers.
 Set =mappings.org.org_paste_link= to ={ '<prefix>lp', '<leader>lop' }=
 to enable both spellings.
 
+**** org_toggle_backlinks
+:PROPERTIES:
+:CUSTOM_ID: org_toggle_backlinks
+:END:
+- Mapped to: =<Leader>olb=
+
+Toggle a right-hand sidebar for incoming ID links. The sidebar follows the
+nearest heading with an =ID=, then falls back to the file ID. It never
+creates an ID. It groups references by source file and shows the line
+number and surrounding text. The highlighted link is the jump target.
+
+Source labels use the file's =#+CATEGORY= when present. Without a category,
+=index.org= uses its parent folder name. Other files use =#+TITLE= or the
+filename without its extension.
+
+Orgmode looks for single-line links such as =[[id:abc][Title]]= and
+=[[id:abc::target]]= in the Org agenda files. IDs are matched without
+regard to case. Open buffers include unsaved edits. Scanning runs in
+batches while the sidebar is open and requires no Org-roam database.
+
+Use =<C-w>l= to enter the sidebar. Move with =j= and =k=.
+
+- =a= switches between the current node and the whole document.
+  In document mode, =File= lists links to the document itself. Headings
+  with backlinks follow in outline order. Stars show the heading level.
+  Only explicit IDs count, so a child never repeats its parent's links.
+- =<CR>= opens the reference in the editing window.
+- =p= pins the current node and document across jumps and mode changes.
+  Press it again to follow the editor.
+- =r= refreshes the file list and reads external changes.
+- =q= closes the sidebar.
+
+Set =mappings.org.org_toggle_backlinks= to change or disable the mapping.
+
 **** org_edit_special
 :PROPERTIES:
 :CUSTOM_ID: org_edit_special
