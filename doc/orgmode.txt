@@ -63,6 +63,40 @@ Path to a file that will be used as a default target file when refiling.
 Example: `~/orgfiles/refile.org`
 
 
+org_diary                                                  *orgmode-org_diary*
+
+Daily notes live in `org_diary.directory` as `YYYY-MM-DD.org`. Opening a missing day
+creates a file with an ID, optional author, date, title, category and a
+`Daily Work` heading. Existing notes are left intact.
+
+The mapping example below enables navigation in Org buffers. The calendar
+highlights dates with notes. Previous and next skip missing days.
+
+>lua
+    require('orgmode').setup({
+      org_diary = { directory = '~/org/daily', author = 'Alex' },
+      mappings = {
+        org = {
+          org_diary_today = { '<prefix>dd', '<prefix>ndn' },
+          org_diary_yesterday = { '<prefix>dy', '<prefix>ndy' },
+          org_diary_tomorrow = { '<prefix>dt', '<prefix>ndt' },
+          org_diary_choose = '<prefix>ndd',
+          org_diary_previous = '<prefix>ndb',
+          org_diary_next = '<prefix>ndf',
+          org_diary_directory = '<prefix>nd.',
+        },
+      },
+    })
+<
+To open today's note outside Org buffers, add a global mapping.
+
+>lua
+    vim.keymap.set('n', '<Leader>odd', function()
+      require('orgmode').action('diary.open', '0')
+    end)
+<
+
+
 org_todo_keywords                                  *orgmode-org_todo_keywords*
 
 - Type: `string[]`
@@ -1665,14 +1699,36 @@ org_agenda_switch_to                            *orgmode-org_agenda_switch_to*
 
 - Mapped to: `<CR>`
 
-Open selected agenda item in the same buffer.
+Open the selected entry in the current window.
 
 
 org_agenda_goto                                      *orgmode-org_agenda_goto*
 
-- Mapped to: `{'<TAB>'}`
+- Mapped to: `<TAB>`
 
-Open selected agenda item in split window.
+Open the selected entry in another window. Reuse an Org window or an
+available editing window, opening a split if needed.
+
+
+org_agenda_open_at_point                    *orgmode-org_agenda_open_at_point*
+
+- Mapped to: `<Leader>oo`
+
+In a calendar or list, place the cursor on an Org link in the title to
+follow it. The link description also works. On plain text, use `<CR>`
+to open the entry in its source file.
+
+To use `gf` in both Org documents and Agenda, set these mappings in
+`require('orgmode').setup`. This example keeps `<Leader>oo` in Agenda.
+
+>lua
+    mappings = {
+      org = { org_open_at_point = 'gf' },
+      agenda = { org_agenda_open_at_point = { 'gf', '<prefix>o' } },
+    },
+<
+When there is no Org target under the cursor, `gf` runs your global `gf`
+mapping or Neovim's built-in file jump. Other buffers keep their mappings.
 
 
 org_agenda_goto_date                            *orgmode-org_agenda_goto_date*
@@ -1723,6 +1779,13 @@ org_agenda_clock_goto                          *orgmode-org_agenda_clock_goto*
 - Mapped to: `<Leader>oxj`
 
 Jump to currently clocked in headline. See |orgmode-clocking| for more details.
+
+
+org_agenda_set_effort                          *orgmode-org_agenda_set_effort*
+
+- Mapped to: `<Leader>oxe`
+
+Set the Effort property of the selected headline.
 
 
 org_agenda_clockreport_mode              *orgmode-org_agenda_clockreport_mode*
@@ -2187,8 +2250,40 @@ org_open_at_point                                  *orgmode-org_open_at_point*
 
 - Mapped to: `<Leader>oo`
 
-Open hyperlink or date under cursor. When date is under the cursor, open the
-agenda for that day.
+Follow an Org link, jump between a footnote and its reference, or open the
+agenda for the date under the cursor. See |orgmode-org_agenda_open_at_point|
+to use `gf` in both views.
+
+
+org_open_or_create_link                      *orgmode-org_open_or_create_link*
+
+Disabled by default. Set `mappings.org.org_open_or_create_link` to `<CR>`
+to follow a link in Normal mode. On a line without links, a plain word
+becomes a relative link to a sibling Org file. Press Return again to open it.
+
+
+org_copy_link                                          *orgmode-org_copy_link*
+
+- Mapped to: `<Leader>oly`
+
+Copy an ID link for the current headline, or for the document before the
+first headline. A headline gets an ID if needed. A document needs an
+existing file ID. Descriptions omit the TODO keyword and trailing tags
+and retain priority. On a `<<target>>`, copy an `id:ID::target` link.
+
+Org buffers and Agenda follow ID links through the Org file index. Include
+the target files in `org_agenda_files`. A suffix can point to a literal
+anchor, a heading (`::*Heading`), a custom ID (`::#name`) or a line number.
+
+
+org_paste_link                                        *orgmode-org_paste_link*
+
+- Mapped to: `<Leader>olp`
+
+Paste the last copied link after the cursor. Orgmode keeps this link across
+buffers in the current session without changing clipboard registers.
+Set `mappings.org.org_paste_link` to `{ '<prefix>lp', '<leader>lop' }`
+to enable both spellings.
 
 
 org_edit_special                                    *orgmode-org_edit_special*

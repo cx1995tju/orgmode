@@ -695,14 +695,20 @@ function Agenda:get_headline_at_cursor()
   end
 end
 
-function Agenda:open_at_point()
-  local link = OrgHyperlink.from_extmarks_at_cursor()
+function Agenda:open_at_point(key)
+  local link = OrgHyperlink.from_line_at_cursor()
 
   if link then
-    return self.links:follow(link.url:to_string())
+    local headline = self:get_headline_at_cursor()
+    local source = headline and (rawget(headline, '_filename') or headline.file.filename)
+    self.links:follow(link.url:to_string(), source)
+    return true
   end
 
-  utils.echo_error('No link found under cursor')
+  if key ~= 'gf' then
+    utils.echo_error('No link found under cursor')
+  end
+  return false
 end
 
 function Agenda:quit()

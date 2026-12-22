@@ -16,6 +16,47 @@ end
 
 describe('Agenda calendar shortcuts', function()
   for _, source in ipairs({ 'index', 'parsed files' }) do
+    it('follows only the link under the cursor in calendar and list views using ' .. source, function()
+      -- Leader mappings are expanded when the agenda buffer is created.
+      if vim.bo.filetype == 'orgagenda' then
+        vim.cmd('normal q')
+      end
+      helpers.create_agenda_files({
+        {
+          filename = 'links.org',
+          content = {
+            '* TODO 查看 [[id:first]] 和 [[https://example.org][文档]]',
+            Date.today():format('<%Y-%m-%d %a>'),
+          },
+        },
+      })
+      orgmode.files:load():wait()
+      local function check()
+        for _, key in ipairs({ 'a', 'T' }) do
+          orgmode.agenda:open_by_key(key):wait()
+          local followed = {}
+          helpers.with_var(orgmode.agenda.links, 'follow', function(_, url)
+            table.insert(followed, url)
+            return true
+          end, function()
+            for _, text in ipairs({ '文档', 'first', '查看' }) do
+              assert.is_true(vim.fn.search(text, 'w') > 0)
+              vim.api.nvim_feedkeys(' oo', 'mx', false)
+            end
+          end)
+          assert.are.same({ 'https://example.org', 'id:first' }, followed)
+          vim.cmd('normal q')
+        end
+      end
+      helpers.with_var(vim.g, 'mapleader', ' ', function()
+        if source == 'index' then
+          check()
+        else
+          helpers.with_var(orgmode.files, 'index', nil, check)
+        end
+      end)
+    end)
+
     it('orders every time slot and shows a shared category once using ' .. source, function()
       local day = Date.today()
       local function at(time)
@@ -390,6 +431,8 @@ describe('Agenda calendar shortcuts', function()
       for _, shortcut in ipairs({ 'h', 'g?' }) do
         vim.cmd('normal ' .. shortcut)
         assert.are.equal('orghelp', vim.bo.filetype)
+        assert.is_true(vim.fn.search('oo.*Follow Org link under cursor', 'nw') > 0)
+        assert.is_true(vim.fn.search('vg.*Lists.*Category', 'nw') > 0)
         assert.is_true(vim.fn.search('vr.*Smart.*All.*None', 'nw') > 0)
         assert.is_true(vim.fn.search('va.*Plan.*Actual.*Both', 'nw') > 0)
         assert.is_true(vim.fn.search('vD.*deadline', 'nw') > 0)

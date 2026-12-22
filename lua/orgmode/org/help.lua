@@ -24,6 +24,11 @@ local left = {
     'Folds and reading',
     'org_cycle', 'org_global_cycle', 'org_fold_drawers', 'org_toggle_hide_metadata', 'org_viewer',
   },
+  {
+    'Daily notes',
+    'org_diary_today', 'org_diary_yesterday', 'org_diary_tomorrow', 'org_diary_choose',
+    'org_diary_previous', 'org_diary_next', 'org_diary_directory',
+  },
 }
 
 local right = {
@@ -44,7 +49,8 @@ local right = {
   },
   {
     'Links, code and export',
-    'org_open_at_point', 'org_insert_link', 'org_store_link', 'org_open_pdf', 'org_edit_special',
+    'org_open_at_point', 'org_open_or_create_link', 'org_copy_link', 'org_paste_link',
+    'org_insert_link', 'org_store_link', 'org_open_pdf', 'org_edit_special',
     'org_babel_tangle', 'org_export',
   },
 }

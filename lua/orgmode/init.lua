@@ -12,6 +12,7 @@ local auto_instance_keys = {
   notifications = true,
   completion = true,
   links = true,
+  diary = true,
 }
 
 ---@class Org
@@ -27,6 +28,7 @@ local auto_instance_keys = {
 ---@field org_mappings OrgMappings
 ---@field notifications OrgNotifications
 ---@field links OrgLinks
+---@field diary OrgDiary
 local Org = {}
 setmetatable(Org, {
   __index = function(tbl, key)
@@ -64,7 +66,7 @@ function Org:init()
   -- finishes they return empty results -- no crashes. The build completes
   -- within a few hundred ms, well before any user action (agenda/capture/
   -- search) needs it. This keeps `init()` off the perceived open-file path
-  -- (e.g. org-roam patching `org_mappings` on FileType no longer pays it).
+  -- (opening a document no longer waits for the index).
   self.files.index = require('orgmode.files.index'):new()
   self.files.tag_index = require('orgmode.files.tag_index'):new()
   vim.schedule(function()
@@ -81,6 +83,7 @@ function Org:init()
     self.files:load()
   end)
   self.links = require('orgmode.org.links'):new({ files = self.files })
+  self.diary = require('orgmode.diary')
   self.agenda = require('orgmode.agenda'):new({
     files = self.files,
     highlighter = self.highlighter,

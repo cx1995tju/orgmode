@@ -2,6 +2,7 @@
 local DefaultConfig = {
   org_agenda_files = '',
   org_default_notes_file = '',
+  org_diary = { directory = '', author = '' },
   ---@diagnostic disable-next-line: assign-type-mismatch
   org_pdf_notes = {
     enabled = true,
@@ -202,6 +203,16 @@ local DefaultConfig = {
       org_toggle_checkbox = '<C-Space>',
       org_toggle_heading = '<prefix>*',
       org_open_at_point = '<prefix>o',
+      org_open_or_create_link = false,
+      org_copy_link = '<prefix>ly',
+      org_paste_link = '<prefix>lp',
+      org_diary_today = false,
+      org_diary_yesterday = false,
+      org_diary_tomorrow = false,
+      org_diary_choose = false,
+      org_diary_next = false,
+      org_diary_previous = false,
+      org_diary_directory = false,
       org_open_pdf = '<prefix>P',
       org_edit_special = [[<prefix>']],
       org_add_note = '<prefix>na',

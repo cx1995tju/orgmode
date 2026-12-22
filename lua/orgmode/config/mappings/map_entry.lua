@@ -114,7 +114,8 @@ function MapEntry:attach(default_mapping, user_mapping, opts)
     if prefix ~= '' then
       map = map:gsub('<prefix>', prefix)
     end
-    vim.keymap.set(self.modes, map, self.handler, map_opts)
+    local handlers = self.provided_opts.handlers
+    vim.keymap.set(self.modes, map, handlers and handlers[map] or self.handler, map_opts)
     if self.type == 'operator' then
       vim.keymap.set('o', map, (':normal v%s<CR>'):format(map), map_opts)
     end

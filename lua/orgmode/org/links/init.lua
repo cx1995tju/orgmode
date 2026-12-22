@@ -9,6 +9,7 @@ local Input = require('orgmode.ui.input')
 ---@field private types OrgLinkType[]
 ---@field private types_by_name table<string, OrgLinkType>
 ---@field private stored_links table<string, string>
+---@field private copied_link? string
 ---@field private headline_search OrgLinkHeadlineSearch
 local OrgLinks = {
   stored_links = {},
@@ -39,8 +40,21 @@ function OrgLinks:_add_custom_sources()
 end
 
 ---@param link string
+---@param source_file? string
 ---@return boolean
-function OrgLinks:follow(link)
+function OrgLinks:follow(link, source_file)
+  -- Relative file links in Agenda belong to the originating Org file.
+  local path = link:match('^file:(.+)$') or link
+  if source_file and link:match('^[*#]') then
+    link = 'file:' .. source_file .. '::' .. link
+  elseif
+    not path:match('^[/~]')
+    and not path:match('^%w+:')
+    and (link:match('^file:') or path:match('^%.%.?/') or path:match('%.org$'))
+  then
+    local base = vim.fs.dirname(source_file or utils.current_file_path())
+    link = 'file:' .. vim.fs.joinpath(base, path)
+  end
   for _, source in ipairs(self.types) do
     if source.follow and source:follow(link) then
       return true
@@ -76,6 +90,70 @@ end
 ---@param headline OrgHeadline
 function OrgLinks:store_link_to_headline(headline)
   self.stored_links[self:get_link_to_headline(headline)] = headline:get_title()
+end
+
+local function target_at_cursor()
+  local col = vim.fn.col('.')
+  for first, name, after in vim.api.nvim_get_current_line():gmatch('()<<([^<>]+)>>()') do
+    if first <= col and col < after then
+      return name
+    end
+  end
+end
+
+function OrgLinks:copy_link()
+  local file = self.files:get_current_file()
+  local headline = file:get_closest_headline_or_nil()
+  local target = target_at_cursor()
+  local id, title
+  if headline then
+    title = headline:get_title()
+    local priority = headline:get_priority()
+    if priority ~= '' then
+      title = ('[#%s] %s'):format(priority, title)
+    end
+    id = headline:get_property('ID', false)
+    if not id or vim.trim(id) == '' then
+      id = require('orgmode.org.id').new()
+      if id == '' then
+        return
+      end
+      local _, drawer = headline:get_own_properties()
+      headline:set_property('ID', id)
+      if not drawer then
+        headline:set_property('CREATED', os.date('[%Y-%m-%d %a %H:%M]'))
+      end
+    end
+  else
+    id = file:get_property('ID')
+    if not id or vim.trim(id) == '' then
+      return utils.echo_warning('Cannot copy a document link without a file ID')
+    end
+    title = file:get_title()
+    -- A title followed by prose without a blank line can be nested in a
+    -- paragraph instead of appearing as a top-level directive.
+    for _, line in ipairs(file.lines) do
+      if line:match('^%*+%s') then
+        break
+      end
+      if line:lower():match('^%s*#%+title%s*:') then
+        title = line:match(':%s*(.+)') or title
+        break
+      end
+    end
+  end
+
+  local url = 'id:' .. vim.trim(id) .. (target and '::' .. target or '')
+  local description = target or vim.trim(title)
+  self.copied_link = ('[[%s][%s]]'):format(url, description)
+  utils.echo_info('Copied ' .. self.copied_link)
+end
+
+function OrgLinks:paste_link()
+  if not self.copied_link then
+    return utils.echo_warning('Copy an Org link first')
+  end
+  vim.api.nvim_put({ self.copied_link }, 'c', true, false)
 end
 
 ---@param headline OrgHeadline
@@ -183,7 +261,7 @@ end
 ---@private
 function OrgLinks:_setup_builtin_types()
   self:add_type(require('orgmode.org.links.types.http'):new({ files = self.files }))
-  self:add_type(require('orgmode.org.links.types.id'):new({ files = self.files }))
+  self:add_type(require('orgmode.org.links.types.id'):new({ files = self.files, links = self }))
   self:add_type(require('orgmode.org.links.types.line_number'):new({ files = self.files }))
   self:add_type(require('orgmode.org.links.types.custom_id'):new({ files = self.files }))
   self:add_type(require('orgmode.org.links.types.headline'):new({ files = self.files }))

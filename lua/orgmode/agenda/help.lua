@@ -5,7 +5,7 @@ local M = {}
 
 local left = {
   {
-    'Calendar',
+    'Calendar only',
     'org_agenda_cycle_calendar_mode', 'org_agenda_cycle_repeats', 'org_agenda_toggle_deadline_warnings',
     'org_agenda_day_view', 'org_agenda_week_view', 'org_agenda_month_view', 'org_agenda_year_view',
     'org_agenda_goto_today', 'org_agenda_goto_date', 'org_agenda_earlier', 'org_agenda_later',

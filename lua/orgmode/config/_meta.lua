@@ -135,6 +135,16 @@
 ---@field org_toggle_checkbox? OrgMappingValue Default: '<C-Space>'
 ---@field org_toggle_heading? OrgMappingValue Default: '<prefix>*'
 ---@field org_open_at_point? OrgMappingValue Default: '<prefix>o'
+---@field org_open_or_create_link? OrgMappingValue Default: false
+---@field org_copy_link? OrgMappingValue Default: '<prefix>ly'
+---@field org_paste_link? OrgMappingValue Default: '<prefix>lp'
+---@field org_diary_today? OrgMappingValue
+---@field org_diary_yesterday? OrgMappingValue
+---@field org_diary_tomorrow? OrgMappingValue
+---@field org_diary_choose? OrgMappingValue
+---@field org_diary_next? OrgMappingValue
+---@field org_diary_previous? OrgMappingValue
+---@field org_diary_directory? OrgMappingValue
 ---@field org_open_pdf? OrgMappingValue Open the PDF (and page) named in the current headline's :PDF:/:PAGE: properties. Default: '<prefix>P'
 ---@field org_edit_special? OrgMappingValue Default: "<prefix>'"
 ---@field org_add_note? OrgMappingValue Default: '<prefix>na'
@@ -219,6 +229,7 @@
 ---@class OrgConfigOpts
 ---@field org_agenda_files? string | string[] Path(s) to org files. Can be a glob pattern (example: `~/org/**/*`). Default: {}
 ---@field org_default_notes_file? string Path to default file for captures. Default: ''
+---@field org_diary? { directory: string, author?: string } Directory and optional author for daily notes.
 ---@field org_pdf_notes? OrgPdfNotesConfig PDF-note integration with an external viewer (e.g. sioyek): capture template, per-PDF note files, and headline->PDF jump. Default: see OrgPdfNotesConfig
 ---@field org_todo_keywords? string[] List of todo/done states, separated by `|`. Default: { 'TODO', '|', 'DONE' }
 ---@field org_todo_repeat_to_state? string | nil An `org_todo_keywords` todo entry to use as a "starting" state for repeatable todos. Defaults to first todo state

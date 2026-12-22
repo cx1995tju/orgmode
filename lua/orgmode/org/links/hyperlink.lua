@@ -20,25 +20,24 @@ function OrgHyperlink:new(str, range)
   return this
 end
 
----Get hyperlink under current cursor position by parsing extmarks
+---Indexed agenda rows have no link extmarks. Inspect just the displayed line.
 ---@return OrgHyperlink | nil
-function OrgHyperlink.from_extmarks_at_cursor()
-  local bufnr = vim.api.nvim_get_current_buf()
-  local inspect_pos = vim.inspect_pos(bufnr, nil, nil, {
-    extmarks = true,
-  })
-
-  for _, extmark in ipairs(inspect_pos.extmarks) do
-    if extmark.opts and extmark.opts.hl_group == '@org.hyperlink' then
-      return OrgHyperlink:new(
-        vim.api.nvim_buf_get_text(bufnr, extmark.row, extmark.col + 2, extmark.row, extmark.end_col - 2, {})[1],
-        Range:new({
-          start_line = extmark.row + 1,
-          start_col = extmark.col + 1,
-          end_line = extmark.row + 1,
-          end_col = extmark.end_col,
-        })
-      )
+function OrgHyperlink.from_line_at_cursor()
+  local line = vim.api.nvim_get_current_line()
+  if not line:find('[[', 1, true) then
+    return nil
+  end
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  -- Adjacent links and priority cookies in descriptions can be parsed as
+  -- ordinary text. Match the brackets using byte offsets, like the cursor.
+  for first, body, after in line:gmatch('()%[%[([^%]].-)%]%]()') do
+    if first <= col + 1 and col + 1 < after then
+      return OrgHyperlink:new(body, Range:new({
+        start_line = row,
+        end_line = row,
+        start_col = first,
+        end_col = after - 1,
+      }))
     end
   end
 end
@@ -61,7 +60,7 @@ end
 function OrgHyperlink.at_cursor()
   local link_node = ts_utils.closest_node(ts_utils.get_node(), { 'link', 'link_desc' })
   if not link_node then
-    return nil
+    return OrgHyperlink.from_line_at_cursor()
   end
   return OrgHyperlink.from_node(link_node, vim.api.nvim_get_current_buf())
 end

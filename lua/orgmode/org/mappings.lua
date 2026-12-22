@@ -904,27 +904,31 @@ function OrgMappings:add_note()
     end)
 end
 
+function OrgMappings:open_or_create_link()
+  if self:open_at_point() then
+    return
+  end
+  local line = vim.api.nvim_get_current_line()
+  local first_link = line:match('%[%[([^%]]+)%]')
+  if first_link then
+    return self.links:follow(first_link)
+  end
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  for first, word, after in line:gmatch('()(%S+)()') do
+    if first <= col + 1 and col + 1 < after then
+      local link = ('[[./%s.org][%s]]'):format(word, word)
+      vim.api.nvim_buf_set_text(0, row - 1, first - 1, row - 1, after - 1, { link })
+      return
+    end
+  end
+end
+
 function OrgMappings:open_at_point()
   local link = OrgHyperlink.at_cursor()
 
   if link then
-    local url = link.url:to_string()
-    local uuid, target = url:match("^id:(.-)::(.+)$")
-
-    if uuid and target then
-      -- 如果匹配成功，先执行跳转到 UUID 对应的文件
-      self.links:follow("id:" .. uuid)
-
-      -- 使用 schedule 确保在 follow 切换 buffer 后执行搜索
-      vim.schedule(function()
-        self.links:follow(target)
-      end)
-      return true
-    else
-      -- 如果不是带 target 的格式，按原样执行
-      self.links:follow(url)
-      return true
-    end
+    self.links:follow(link.url:to_string())
+    return true
   end
 
   local date = self:_get_date_under_cursor()

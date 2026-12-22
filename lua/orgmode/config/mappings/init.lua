@@ -1,5 +1,43 @@
 local m = require('orgmode.config.mappings.map_entry')
 
+-- Let Neovim execute the global mapping (including expr mappings), or its
+-- built-in gf. The fallback can open a different buffer or wipe the agenda.
+local function fallback_gf()
+  local buf = vim.api.nvim_get_current_buf()
+  local mapping = vim.fn.maparg('gf', 'n', false, true)
+  vim.keymap.del('n', 'gf', { buffer = buf })
+  local count = vim.v.count > 0 and tostring(vim.v.count) or ''
+  local ok, err = pcall(vim.cmd.normal, count .. 'gf')
+  if vim.api.nvim_buf_is_loaded(buf) then
+    vim.api.nvim_buf_call(buf, function()
+      vim.fn.mapset('n', false, mapping)
+    end)
+  end
+  if not ok then
+    error(err, 0)
+  end
+end
+
+local function diary(action, label, arg)
+  return m.action('diary.' .. action, {
+    args = arg and { arg } or nil,
+    opts = { desc = 'org ' .. label:lower(), help_desc = label },
+  })
+end
+
+local function open_at_point(action, description)
+  return m.action(action, {
+    opts = { desc = 'org ' .. description:lower(), help_desc = description },
+    handlers = {
+      gf = function()
+        if require('orgmode').action(action, 'gf') == false then
+          fallback_gf()
+        end
+      end,
+    },
+  })
+end
+
 return {
   global = {
     org_agenda = m.action('agenda.prompt', { opts = { buffer = false, desc = 'org agenda' } }),
@@ -55,11 +93,11 @@ return {
     org_agenda_quit = m.action('agenda.quit', { opts = { desc = 'org close agenda', help_desc = 'Close agenda' } }),
     org_agenda_switch_to = m.action(
       'agenda.switch_to_item',
-      { opts = { desc = 'org open agenda item (same buffer)', help_desc = 'Open here' } }
+      { opts = { desc = 'org open agenda item here', help_desc = 'Open entry here' } }
     ),
     org_agenda_goto = m.action(
       'agenda.goto_item',
-      { opts = { desc = 'org open agenda item (split buffer)', help_desc = 'Open in split' } }
+      { opts = { desc = 'org open agenda item in another window', help_desc = 'Open entry in another window' } }
     ),
     org_agenda_goto_date = m.action(
       'agenda.goto_date',
@@ -132,7 +170,7 @@ return {
     org_agenda_cycle_grouping = m.action('agenda.cycle_grouping', {
       opts = {
         desc = 'org cycle agenda grouping',
-        help_desc = 'Category → Directory → Flat',
+        help_desc = 'Lists · Category → Directory → Flat',
       },
     }),
     org_agenda_toggle_tags = m.action('agenda.toggle_tags', {
@@ -141,13 +179,10 @@ return {
     org_agenda_filter = m.action('agenda.filter', {
       opts = {
         desc = 'org filter',
-        help_desc = 'Filter tags, props, titles',
+        help_desc = 'Filter tags, categories, props, titles',
       },
     }),
-    org_agenda_open_at_point = m.action(
-      'agenda.open_at_point',
-      { opts = { desc = 'org open', help_desc = 'Follow link' } }
-    ),
+    org_agenda_open_at_point = open_at_point('agenda.open_at_point', 'Follow Org link under cursor'),
     org_agenda_refile = m.action('agenda.refile', {
       opts = {
         desc = 'org refile',
@@ -251,10 +286,23 @@ return {
       'org_mappings.toggle_heading',
       { opts = { desc = 'org toggle headline', help_desc = 'Toggle heading' } }
     ),
-    org_open_at_point = m.action(
-      'org_mappings.open_at_point',
-      { opts = { desc = 'org open', help_desc = 'Open link or date' } }
-    ),
+    org_open_at_point = open_at_point('org_mappings.open_at_point', 'Open link, date or footnote'),
+    org_open_or_create_link = m.action('org_mappings.open_or_create_link', {
+      opts = { desc = 'org open or create link', help_desc = 'Open or create link' },
+    }),
+    org_copy_link = m.action('links.copy_link', {
+      opts = { desc = 'org copy ID link', help_desc = 'Copy ID link to heading, file or target' },
+    }),
+    org_paste_link = m.action('links.paste_link', {
+      opts = { desc = 'org paste ID link', help_desc = 'Paste copied ID link' },
+    }),
+    org_diary_today = diary('open', 'Today', 0),
+    org_diary_yesterday = diary('open', 'Yesterday', -1),
+    org_diary_tomorrow = diary('open', 'Tomorrow', 1),
+    org_diary_choose = diary('choose', 'Choose date'),
+    org_diary_next = diary('adjacent', 'Next existing note', 'next'),
+    org_diary_previous = diary('adjacent', 'Previous existing note', 'previous'),
+    org_diary_directory = diary('directory', 'Open diary directory'),
     org_open_pdf = m.action(
       'org_mappings.open_pdf',
       { opts = { desc = 'org open pdf', help_desc = 'Open PDF at saved page' } }
