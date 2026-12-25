@@ -2,7 +2,7 @@ local utils = require('orgmode.utils')
 local config = require('orgmode.config')
 local IndexedHeadline = require('orgmode.files.indexed_headline')
 local OrgFile = require('orgmode.files.file')
-local INDEX_VERSION = 10
+local INDEX_VERSION = 11
 
 ---@class OrgIndex
 ---@field path string
@@ -424,6 +424,7 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
         tags = vim.tbl_keys(all_tags_map),
         own_tags = vim.tbl_keys(own_tags_list),
         category = parent and parent.headline.category or file_category or default_category,
+        category_override = parent and parent.headline.category_override,
         properties = {},
         dates = {},
         active_dates = {},
@@ -481,6 +482,7 @@ function OrgIndex:_parse_lines(lines, todo_lookup, filepath)
         current_properties[key:upper()] = val
         if key:upper() == 'CATEGORY' then
           current_headline.category = val
+          current_headline.category_override = true
         elseif key:upper() == 'NOINHERIT' then
           -- Handle NOINHERIT property
           local noinherit_val = val:lower()

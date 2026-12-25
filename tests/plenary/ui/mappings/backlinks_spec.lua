@@ -121,7 +121,7 @@ describe('Backlinks sidebar', function()
     expect('  CMU400\n  3  regular')
     expect('  RDMA\n  3  named index')
     expect('  仿真\n  3  * folder index')
-    expect('  plain\n  1  plain file')
+    expect('  plain.org\n  1  plain file')
     api.nvim_set_current_win(sidebar)
     vim.fn.search('^  仿真$', 'w')
     api.nvim_feedkeys(vim.keycode('<CR>'), 'mx', false)
@@ -131,7 +131,7 @@ describe('Backlinks sidebar', function()
 
   it('follows the nearest ID and falls back to the file, with clean toggle and reopen', function()
     expect('Parent')
-    expect('来源')
+    expect('source file.org')
     expect('中文 参考 and id:MY-ID')
     local labels = {}
     local ns = api.nvim_get_namespaces().orgmode_backlinks

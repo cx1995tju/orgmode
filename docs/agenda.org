@@ -172,6 +172,37 @@ Each clock interval appears on the days it covers. An open clock ends at
 Use =h= for shortcuts or =:help orgmode-org_agenda_cycle_calendar_mode=
 for the mapping.
 
+* Names and parent relationships
+
+** How a row gets its name
+
+| Where                         | First choice                     | Fallback                          |
+|-------------------------------+----------------------------------+-----------------------------------|
+| Headline row                  | State initial and headline title | Title alone for a plain headline  |
+| Category group or calendar    | Nearest =:CATEGORY:= property    | Source file label                 |
+| Ordinary file                 | =#+CATEGORY:=                    | Filename including the extension  |
+| =index.org= or its folder     | =#+CATEGORY:= in =index.org=     | Immediate folder name             |
+
+Agenda file rows and Backlinks sources share the file rules. A file's
+=#+TITLE:= stays its document title. If an explicit file or folder label
+repeats the parent label, Agenda uses the filename or folder name instead.
+Directory adds a trailing slash to folder labels. The calendar groups by
+date and can shorten long labels in a multi-day overview.
+
+** Where a match appears
+
+| Layout    | Top level                       | Parent of a matching headline within a file      |
+|-----------+---------------------------------+--------------------------------------------------|
+| Category  | One group per explicit category | Nearest visible ancestor in the same group       |
+| Directory | Shared folder or its children   | Nearest visible ancestor, across category changes |
+| Flat      | All results in one list         | None                                             |
+
+Headlines never become parents of headlines in another file. Without an
+eligible ancestor, a headline goes directly under its group in Category
+or its file in Directory. The folder stands in for =index.org=.
+A =[FILE]= row marks a file-level match such as =#+FILETAGS:=. It can
+hold headlines in Directory and is a separate result in Category and Flat.
+
 * Try the same files in three layouts
 
 This example uses three files in =org_agenda_files= and the following
@@ -207,26 +238,25 @@ In =project/notes.org=, choose a different category.
 
 ** Category
 
-Open =<Leader>oaT=. The two CMU400 files share one group. Research has
-only one matching file, so its task appears directly under the category.
+Open =<Leader>oaT=. All CMU400 tasks share one group without intermediate
+file rows. In this example the files are read in alphabetical order.
 
 #+begin_example
 CMU400:
 ├─ N Prepare
-├─ A Design
-│  ├─ N Review
-│  └─ S Explore alternatives
-└─ dev.org
-   └─ A Implement
+├─ A Implement
+└─ A Design
+   ├─ N Review
+   └─ S Explore alternatives
 Research:
 └─ S Survey
 #+end_example
 
 The nearest =CATEGORY= property on a headline or its ancestors takes
-precedence over =#+CATEGORY:=. Category names ignore case. A subtree can
-move to another group by setting its own category. Without an explicit
-category, the path supplies a default, such as =project/dev= for =dev.org=
-under =project/=. See [[file:./configuration.org::#org_agenda_cycle_grouping][the grouping reference]] for path rules.
+precedence over =#+CATEGORY:=. Explicit categories match across files
+regardless of case. Without one, each file gets its own group, even
+when two files have the same basename. To share a group, give the files
+the same explicit category.
 
 ** Directory
 
@@ -241,15 +271,16 @@ CMU400/
 │  └─ S Explore alternatives
 ├─ dev.org
 │  └─ A Implement
-└─ notes.org
+└─ Research
    └─ S Survey
 #+end_example
 
-Both trees shorten paths to the common directory. In Directory, a folder's
-=index.org= can set its label with =#+CATEGORY:=. Here =project/= appears
-as =CMU400/= even if a filter hides the tasks in =project/index.org=.
-Without that directive, the folder keeps its name. The same rule applies
-to subfolders. Folders with identical labels remain separate by path.
+Directory hides the shared path prefix. Here =project/index.org= names
+the folder =CMU400/= even if a filter hides its tasks. Its top-level tasks
+sit beside the other files and subfolders. The label =CMU400= on
+=dev.org= would repeat the folder label, so the file keeps its basename.
+=notes.org= appears as =Research=. Folders with identical labels remain
+separate by path.
 
 ** Flat
 
@@ -274,8 +305,11 @@ S Survey
   under Design. Sorting leaves the source files unchanged.
 - The order comes from =org_todo_keywords=. Within one state, the view's
   [[file:./configuration.org::#org_agenda_sorting_strategy][sorting rules]] break ties. For example, higher priority can come first.
-- Rows without a state follow tasks at the same level. Files and folders
-  keep their own subtrees. A NEXT task inside a file stays under that file.
+- Rows without a state follow tasks at the same level. In Directory,
+  a NEXT task inside a file stays under that file.
+- =/= still uses the underlying category. For example, =project/dev.org=
+  without a category displays as =dev.org= and matches ~category="project/dev"~.
+  See [[file:./configuration.org::#org_agenda_cycle_grouping][the grouping reference]] for the path rules.
 - Filtering rebuilds the tree from matching entries. If you filter by
   =urgent=, Review remains visible even though Design drops out. It moves
   to its nearest visible ancestor or the top of its group.

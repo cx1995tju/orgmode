@@ -132,35 +132,30 @@ describe('Agenda dispatcher', function()
           assert.are.same(expected, outline(), key)
         end
         check('n', {
-          'Tasks:', '├─ a.org', '│  ├─ N Plan', '│  └─ N Other →', '└─ c.org', '   └─ N Review',
-          'Remote:', '└─ N Remote task',
+          'Tasks:', '├─ N Plan', '├─ N Other →', '└─ N Review', 'Remote:', '└─ N Remote task',
         })
         check('A', {
-          'Tasks:', '├─ a.org', '│  ├─ N Plan', '│  │  └─ A Ship', '│  ├─ N Other →', '│  └─ A Independent',
-          '└─ c.org', '   └─ N Review', '      └─ A Deliver', 'Remote:', '└─ N Remote task',
+          'Tasks:', '├─ N Plan', '│  └─ A Ship', '├─ N Other →', '├─ N Review', '│  └─ A Deliver',
+          '└─ A Independent', 'Remote:', '└─ N Remote task',
         })
         check('t', {
-          'Tasks:', '├─ a.org', '│  ├─ N Other →', '│  ├─ A Independent', '│  └─ W Project',
-          '│     ├─ N Plan', '│     │  └─ A Ship', '│     └─ S Later',
-          '└─ c.org', '   └─ N Review', '      └─ A Deliver',
-          'Remote:', '└─ N Remote task',
+          'Tasks:', '├─ N Other →', '├─ N Review', '│  └─ A Deliver', '├─ A Independent', '└─ W Project',
+          '   ├─ N Plan', '   │  └─ A Ship', '   └─ S Later', 'Remote:', '└─ N Remote task',
         })
         orgmode.agenda.filters:parse([[/Project\|Ship/]])
         orgmode.agenda:render()
         assert.are.same({ 'Tasks:', '└─ W Project', '   └─ A Ship' }, outline())
         check('T', {
-          'Tasks:', '├─ a.org', '│  ├─ N Other →', '│  ├─ A Independent', '│  ├─ W Project',
-          '│  │  ├─ T Hidden bridge', '│  │  │  └─ N Plan', '│  │  │     └─ A Ship',
-          '│  │  └─ S Later', '│  └─ W Approval', '└─ c.org', '   └─ N Review',
-          '      └─ A Deliver', 'Remote:', '└─ N Remote task',
+          'Tasks:', '├─ N Other →', '├─ N Review', '│  └─ A Deliver', '├─ A Independent', '├─ W Project',
+          '│  ├─ T Hidden bridge', '│  │  └─ N Plan', '│  │     └─ A Ship',
+          '│  └─ S Later', '└─ W Approval', 'Remote:', '└─ N Remote task',
         })
         local tag_matches = {
-          'Tasks:', '├─ a.org', '│  ├─ W Project', '│  │  └─ N Plan', '│  │     └─ A Ship', '│  └─ D Finished',
-          '└─ [FILE] c.org — Field notes', '   └─ N Review', '      └─ A Deliver',
-          'Remote:', '└─ [FILE] b', '   └─ N Remote task',
+          'Tasks:', '├─ N Review', '│  └─ A Deliver', '├─ W Project', '│  └─ N Plan', '│     └─ A Ship',
+          '├─ D Finished', '└─ [FILE] c.org', 'Remote:', '├─ N Remote task', '└─ [FILE] b.org',
         }
         local warnings = vim.deepcopy(tag_matches)
-        table.insert(warnings, 3, '│  ├─ A Independent')
+        table.insert(warnings, 4, '├─ A Independent')
         check('W', warnings)
         check('x', tag_matches)
 
@@ -170,10 +165,9 @@ describe('Agenda dispatcher', function()
         end, function()
           check('M', tag_matches)
           query = 'needle'
-          check('S', { 'Tasks:', '├─ a.org', '│  └─ W Project', '│     └─ A Ship', '└─ c.org', '   └─ A Deliver' })
+          check('S', { 'Tasks:', '├─ A Deliver', '└─ W Project', '   └─ A Ship' })
         end)
-        local view = orgmode.agenda.views[1]
-        vim.api.nvim_win_set_cursor(0, { view:get_lines()[#view:get_lines()].line_nr, 0 })
+        assert.is_true(vim.fn.search('A Deliver$', 'w') > 0)
         orgmode.agenda:switch_to_item()
         assert.are.equal(vim.uv.fs_realpath(paths['c.org']), vim.uv.fs_realpath(vim.api.nvim_buf_get_name(0)))
         assert.are.equal(5, vim.fn.line('.'))
@@ -336,16 +330,16 @@ describe('Agenda dispatcher', function()
       with_source(source, function()
         orgmode.agenda:open_by_key('O'):wait()
         assert.are.same({
-          'Empty:', '└─ [FILE] empty', 'Notes:', '└─ [FILE] Field notes', '   └─ N Explore',
+          'Empty:', '└─ [FILE] empty.org', 'Notes:', '├─ N Explore', '└─ [FILE] notes.org',
         }, outline())
-        assert.are.same({}, right_tags('Field notes$'))
+        assert.are.same({}, right_tags('notes\\.org$'))
         assert.are.same({}, right_tags('N Explore$'))
         local function filter(query, expected)
           orgmode.agenda.filters:parse(query)
           orgmode.agenda:render()
           assert.are.same(expected, outline(), query)
         end
-        filter('research', { 'Notes:', '└─ [FILE] Field notes', '   └─ N Explore' })
+        filter('research', { 'Notes:', '├─ N Explore', '└─ [FILE] notes.org' })
         filter('research+urgent', { 'Notes:', '└─ N Explore' })
 
         orgmode.agenda:open_by_key('n'):wait()
@@ -359,7 +353,7 @@ describe('Agenda dispatcher', function()
         filter('private-idea', { 'Other:', '└─ N Other' })
 
         orgmode.agenda:open_by_key('O'):wait()
-        assert.is_true(vim.fn.search('Field notes', 'w') > 0)
+        assert.is_true(vim.fn.search('notes\\.org$', 'w') > 0)
         orgmode.agenda:switch_to_item()
         assert.are.equal(vim.uv.fs_realpath(paths['notes.org']), vim.uv.fs_realpath(vim.api.nvim_buf_get_name(0)))
         assert.are.equal(1, vim.fn.line('.'))
@@ -393,7 +387,7 @@ describe('Agenda dispatcher', function()
           for _, key in ipairs({ 'O', 'W' }) do
             orgmode.agenda:open_by_key(key):wait()
             assert.are.same({
-              'Tasks:', '└─ [#A] First', 'Notes:', '└─ [FILE] sorted', 'Backlog:', '└─ [#C] Later',
+              'Tasks:', '└─ [#A] First', 'Notes:', '└─ [FILE] sorted.org', 'Backlog:', '└─ [#C] Later',
             }, outline())
           end
         end)
@@ -442,7 +436,7 @@ describe('Agenda dispatcher', function()
       })
       with_source(source, function()
         orgmode.agenda:open_by_key('O'):wait()
-        assert.are.same({ 'Work:', '└─ [FILE] project' }, outline())
+        assert.are.same({ 'Work:', '└─ [FILE] project.org' }, outline())
         orgmode.agenda:open_by_key('a'):wait()
         helpers.with_var(vim.ui, 'input', function(_, done)
           done('idea+review')
@@ -525,11 +519,14 @@ describe('Agenda dispatcher', function()
       })
       with_source(source, function()
         orgmode.agenda:open_by_key('n'):wait()
-        assert.are.same({}, right_tags('^Work:$'))
+        orgmode.agenda:cycle_grouping()
+        assert.are.same({}, right_tags('^Work/$'))
         assert.are.same({}, right_tags('plan\\.org$'))
         assert.are.same({}, right_tags('N Plan$'))
         orgmode.agenda:open_by_key('v'):wait()
-        assert.are.same({ ':team:' }, right_tags('^Work:$'))
+        assert.are.same({ ':work:team:urgent:' }, right_tags('N Plan$'))
+        orgmode.agenda:cycle_grouping()
+        assert.are.same({ ':team:' }, right_tags('^Work/$'))
         assert.are.same({ ':work:team:' }, right_tags('plan\\.org$'))
         assert.are.same({ ':work:team:urgent:' }, right_tags('N Plan$'))
       end)
@@ -556,7 +553,10 @@ describe('Agenda dispatcher', function()
         agenda:open_by_key('T'):wait()
         agenda.filters:parse('idea')
         agenda:render()
-        local categories = outline()
+        local categories = {
+          'Plan:', '├─ N Root', '└─ N More', 'Work:', '├─ N Other', '└─ A Child',
+        }
+        assert.are.same(categories, outline())
         assert.is_true(vim.fn.search('A Child', 'w') > 0)
         local function cycle(expected)
           vim.cmd('normal vg')
@@ -565,8 +565,8 @@ describe('Agenda dispatcher', function()
           assert.matches('A Child$', vim.fn.getline('.'))
         end
         local directories = {
-          'Plan/', '├─ N Root', '│  └─ A Child', '└─ work.org', '   └─ N Other',
-          'lab/', '└─ work.org', '   └─ N More',
+          'Plan/', '├─ N Root', '│  └─ A Child', '└─ Work', '   └─ N Other',
+          'lab/', '└─ Plan', '   └─ N More',
         }
         cycle(directories)
         assert.are.equal(2, vim.fn.foldlevel(4))
@@ -583,7 +583,7 @@ describe('Agenda dispatcher', function()
         vim.cmd('normal vg')
         assert.are.same(directories, outline())
         vim.cmd('normal vg')
-        assert.are.same({ 'N Root', 'N Other', 'N More', 'A Child', '[FILE] home/' }, outline())
+        assert.are.same({ 'N Root', 'N Other', 'N More', 'A Child', '[FILE] Plan' }, outline())
         vim.cmd('normal! G')
         local filename, row = agenda:_get_jump_target()
         assert.are.equal(vim.uv.fs_realpath(paths['home/index.org']), vim.uv.fs_realpath(filename))
@@ -614,15 +614,17 @@ describe('Agenda dispatcher', function()
       with_source(source, function()
         local agenda = orgmode.agenda
         agenda:open_by_key('T'):wait()
-        local tree = {
-          'Work:', '├─ S [#C] Someday', '├─ N [#A] Earlier', '├─ A [#A] Parent',
+        local directory = {
+          'Work/', '├─ S [#C] Someday', '├─ N [#A] Earlier', '├─ A [#A] Parent',
           '│  ├─ N [#A] Urgent', '│  ├─ N [#C] Later', '│  └─ A Last',
           '└─ plan.org', '   └─ N Plan',
         }
-        assert.are.same(tree, outline())
+        local category = {
+          'Work:', '├─ S [#C] Someday', '├─ N [#A] Earlier', '├─ N Plan', '└─ A [#A] Parent',
+          '   ├─ N [#A] Urgent', '   ├─ N [#C] Later', '   └─ A Last',
+        }
+        assert.are.same(category, outline())
         agenda:cycle_grouping()
-        local directory = vim.list_slice(tree)
-        directory[1] = 'Work/'
         assert.are.same(directory, outline())
         agenda:cycle_grouping()
         local flat = {
@@ -632,11 +634,11 @@ describe('Agenda dispatcher', function()
         agenda:redo('mapping'):wait()
         assert.are.same(flat, outline())
         agenda:cycle_grouping()
-        assert.are.same(tree, outline())
+        assert.are.same(category, outline())
       end)
     end)
 
-    it('groups inherited and path-derived categories across files using ' .. source, function()
+    it('separates display names from inherited and path-derived filter values using ' .. source, function()
       helpers.create_agenda_files({
         {
           filename = 'projects.org',
@@ -655,9 +657,69 @@ describe('Agenda dispatcher', function()
       with_source(source, function()
         orgmode.agenda:open_by_key('t'):wait()
         assert.are.same({
-          'weekly:', '├─ projects.org', '│  └─ N Review', '│     └─ A Prepare',
-          '└─ weekly_record/', '   ├─ b.org', '   │  └─ N Beta', '   │     └─ A Review', '   └─ c.org', '      └─ A Gamma',
+          'weekly:', '└─ N Review', '   └─ A Prepare',
           'Projects:', '└─ N Alpha', '   └─ N Report',
+          'c.org:', '└─ A Gamma', 'b.org:', '└─ N Beta', '   └─ A Review',
+        }, outline())
+        orgmode.agenda.filters:parse('category="weekly"')
+        orgmode.agenda:render()
+        assert.are.same({
+          'weekly:', '└─ N Review', '   └─ A Prepare',
+          'c.org:', '└─ A Gamma', 'b.org:', '└─ N Beta', '   └─ A Review',
+        }, outline())
+      end)
+    end)
+
+    it('uses the same source names across layouts and preserves category filters using ' .. source, function()
+      helpers.create_agenda_files({
+        { filename = 'lab/index.org', content = { '#+TITLE: Long page title', '* NEXT Start' } },
+        { filename = 'lab/notes.org', content = {
+          '#+TITLE: Work in progress', '#+FILETAGS: :idea:', '* NEXT Read :idea:',
+        } },
+        { filename = 'lab/spec.org', content = {
+          '#+CATEGORY: Network', '#+FILETAGS: :idea:', '* NEXT Design :idea:',
+        } },
+      }, {
+        org_todo_keywords = { 'NEXT', '|', 'DONE' },
+        org_agenda_sorting_strategy = { todo = { 'category-keep' }, tags = { 'category-keep' } },
+      })
+      with_source(source, function()
+        local agenda = orgmode.agenda
+        agenda:open_by_key('n'):wait()
+        assert.are.same({
+          'lab:', '└─ N Start', 'notes.org:', '└─ N Read', 'Network:', '└─ N Design',
+        }, outline())
+        agenda.filters:parse('category="lab/notes"')
+        agenda:render()
+        assert.are.same({ 'notes.org:', '└─ N Read' }, outline())
+        agenda:open_by_key('O'):wait()
+        agenda:cycle_grouping()
+        assert.are.same({
+          'lab/', '├─ [FILE] notes.org', '│  └─ N Read', '└─ [FILE] Network', '   └─ N Design',
+        }, outline())
+        agenda:cycle_grouping()
+        assert.are.same({ 'N Read', 'N Design', '[FILE] notes.org', '[FILE] Network' }, outline())
+      end)
+    end)
+
+    it('keeps files with equal fallback names separate and merges explicit categories using ' .. source, function()
+      helpers.create_agenda_files({
+        { filename = 'one/dev.org', content = {
+          '* ACTIVE One', '** NEXT Child', '** NEXT Shared', ':PROPERTIES:', ':CATEGORY: Build', ':END:',
+        } },
+        { filename = 'two/dev.org', content = {
+          '* NEXT Two', '** ACTIVE Also shared', ':PROPERTIES:', ':CATEGORY: BUILD', ':END:',
+        } },
+      }, {
+        org_todo_keywords = { 'NEXT', 'ACTIVE', '|', 'DONE' },
+        org_agenda_sorting_strategy = { todo = { 'category-keep' } },
+      })
+      with_source(source, function()
+        orgmode.agenda:open_by_key('T'):wait()
+        assert.are.same({
+          'dev.org:', '└─ A One', '   └─ N Child',
+          'Build:', '├─ N Shared', '└─ A Also shared',
+          'dev.org:', '└─ N Two',
         }, outline())
       end)
     end)
@@ -685,7 +747,7 @@ describe('Agenda dispatcher', function()
           '├─ Network/', '│  └─ plan.org', '│     └─ N Build',
           '├─ Network/', '│  └─ N Test',
           '├─ c/', '│  └─ N Check',
-          '└─ sim.org', '   └─ N Simulate',
+          '└─ Other', '   └─ N Simulate',
         }
         assert.are.same(expected, outline())
         agenda.filters:parse('keep')
@@ -704,13 +766,13 @@ describe('Agenda dispatcher', function()
         return { filename = 'dir tree/' .. path, content = { '#+CATEGORY: Work', ... } }
       end
       local paths = helpers.create_agenda_files({
-        fixture('index.org', '#+FILETAGS: :warning:', '* NEXT Overview :warning:', '** NEXT Milestone', '* NEXT Decisions'),
         fixture('a.org', '* NEXT Build'),
         fixture('dev/index.org', '#+TITLE: index.org', '#+FILETAGS: :warning:', '* NEXT Development :warning:'),
+        { filename = 'dir tree/dev/other.org', content = { '#+CATEGORY: Home', '* NEXT Rest' } },
         fixture('dev/ticket.org', '* NEXT Fix', '** NEXT Verify'),
         fixture('devops/index.org', '* DONE Hidden'),
         fixture('devops/ticket.org', '* NEXT Deploy'),
-        { filename = 'dir tree/dev/other.org', content = { '#+CATEGORY: Home', '* NEXT Rest' } },
+        fixture('index.org', '#+FILETAGS: :warning:', '* NEXT Overview :warning:', '** NEXT Milestone', '* NEXT Decisions'),
       }, {
         org_todo_keywords = { 'NEXT', '|', 'DONE' },
         org_use_tag_inheritance = false,
@@ -718,19 +780,28 @@ describe('Agenda dispatcher', function()
       })
       with_source(source, function()
         orgmode.agenda:open_by_key('W'):wait()
-        assert.are.same({ 'Work:', '├─ N Overview', '└─ [FILE] dev/', '   └─ N Development' }, outline())
-        assert.is_true(vim.fn.search('^Work:$', 'w') > 0)
+        assert.are.same({
+          'Work:', '├─ N Development', '├─ N Overview', '├─ [FILE] dev', '└─ [FILE] dir tree',
+        }, outline())
+        orgmode.agenda:cycle_grouping()
+        assert.are.same({ 'Work/', '├─ N Overview', '└─ [FILE] dev/', '   └─ N Development' }, outline())
+        assert.is_true(vim.fn.search('^Work/$', 'w') > 0)
         orgmode.agenda:switch_to_item()
         assert.are.equal(vim.uv.fs_realpath(paths['dir tree/index.org']), vim.uv.fs_realpath(vim.api.nvim_buf_get_name(0)))
         assert.are.equal(1, vim.fn.line('.'))
 
         orgmode.agenda:open_by_key('n'):wait()
         assert.are.same({
-          'Home:', '└─ N Rest',
-          'Work:', '├─ N Overview', '│  └─ N Milestone', '├─ N Decisions',
+          'Home:', '└─ N Rest', 'Work:', '├─ N Build', '├─ N Development', '├─ N Fix', '│  └─ N Verify',
+          '├─ N Deploy', '├─ N Overview', '│  └─ N Milestone', '└─ N Decisions',
+        }, outline())
+        orgmode.agenda:cycle_grouping()
+        assert.are.same({
+          'Work/', '├─ N Overview', '│  └─ N Milestone', '├─ N Decisions',
           '├─ a.org', '│  └─ N Build',
-          '├─ dev/', '│  ├─ N Development', '│  └─ ticket.org', '│     └─ N Fix', '│        └─ N Verify',
-          '└─ devops/', '   └─ ticket.org', '      └─ N Deploy',
+          '├─ dev/', '│  ├─ N Development', '│  ├─ Home', '│  │  └─ N Rest',
+          '│  └─ Work', '│     └─ N Fix', '│        └─ N Verify',
+          '└─ devops/', '   └─ Work', '      └─ N Deploy',
         }, outline())
         local row = vim.fn.search('^├─ dev/$', 'w')
         assert.is_true(row > 0)

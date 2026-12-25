@@ -57,6 +57,37 @@ describe('Agenda calendar shortcuts', function()
       end)
     end)
 
+    it('uses file labels and inherited categories in the calendar using ' .. source, function()
+      local day = Date.today()
+      local stamp = day:to_wrapped_string(true)
+      helpers.create_agenda_files({
+        { filename = 'project/index.org', content = { '#+TITLE: Landing', '* Root', stamp } },
+        { filename = 'project/dev.org', content = {
+          '#+TITLE: Ignored', '* Plain', stamp, '* Parent', ':PROPERTIES:', ':CATEGORY: Lab', ':END:',
+          '** Child', stamp,
+        } },
+        { filename = 'project/plan.org', content = { '#+CATEGORY: Work', '* Review', stamp } },
+      }, { org_agenda_use_time_grid = false })
+      orgmode.files:load():wait()
+      local function check()
+        for _, span in ipairs({ 'day', 'week' }) do
+          orgmode.agenda:agenda({ span = span, from = day }):wait()
+          local labels = {}
+          for _, line in ipairs(orgmode.agenda.views[1]:get_lines()) do
+            if line.headline then
+              labels[line.headline:get_title()] = line.metadata.agenda_item.category_label
+            end
+          end
+          assert.are.same({ Root = 'project', Plain = 'dev.org', Child = 'Lab', Review = 'Work' }, labels)
+        end
+      end
+      if source == 'index' then
+        check()
+      else
+        helpers.with_var(orgmode.files, 'index', nil, check)
+      end
+    end)
+
     it('orders every time slot and shows a shared category once using ' .. source, function()
       local day = Date.today()
       local function at(time)
@@ -452,7 +483,7 @@ describe('Agenda calendar shortcuts', function()
           local pattern = ('`%s *`  %s'):format(pair[1], pair[2])
           assert.is_true(vim.fn.search(pattern, 'nw') > 0, pattern)
         end
-        assert.is_true(vim.fn.search('Category.*relative path', 'nw') > 0)
+        assert.is_true(vim.fn.search('Category.*without file branches', 'nw') > 0)
         assert.is_true(vim.fn.search('Directory.*subtrees', 'nw') > 0)
         assert.is_true(vim.fn.search('Flat.*TODO state', 'nw') > 0)
         assert.is_true(vim.fn.search('index.org', 'nw') > 0)

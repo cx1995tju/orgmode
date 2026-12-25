@@ -1,5 +1,6 @@
 local api = vim.api
 local utils = require('orgmode.utils')
+local names = require('orgmode.files.display_name')
 local ns = api.nvim_create_namespace('orgmode_backlinks')
 local panels = {}
 local M = {}
@@ -39,7 +40,7 @@ end
 -- Keep source positions in bytes even when the displayed link has a short label.
 local function scan(path, lines)
   local source = { links = {} }
-  local block, category, title
+  local block, category
   local preamble = true
   for row, line in ipairs(lines) do
     if preamble and not block and line:match('^%*+%s') then
@@ -59,8 +60,6 @@ local function scan(path, lines)
         local key = directive:match('^%s*#%+(%a+):')
         if key == 'category' then
           category = category or line:match(':%s*(%S.-)%s*$')
-        elseif key == 'title' then
-          title = title or line:match(':%s*(%S.-)%s*$')
         end
       end
     elseif line:find('[[', 1, true) and not line:match('^%s*#%s') then
@@ -75,11 +74,7 @@ local function scan(path, lines)
       end
     end
   end
-  if vim.fs.basename(path):lower() == 'index.org' then
-    source.title = category or vim.fn.fnamemodify(path, ':h:t')
-  else
-    source.title = category or title or vim.fn.fnamemodify(path, ':t:r')
-  end
+  source.title = names.file(path, category)
   return source
 end
 

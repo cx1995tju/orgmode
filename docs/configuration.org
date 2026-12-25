@@ -700,7 +700,8 @@ of TODO state. It matches whole tag names without regard to case and follows
 
 A matching =#+FILETAGS:= directive also adds a file row, even if the file has
 no headlines or tag inheritance is off. Press =<Enter>= on the row to open
-the file. Matching headlines appear beneath it within the same category.
+the file. In Directory it holds matching headlines. In Category and Flat
+the =[FILE]= row is an independent result.
 
 Supply a list of tag names without colons to replace the defaults. An empty
 list shows no headlines.
@@ -1846,45 +1847,44 @@ The view's other sorting rules break ties within a state. Headings without
 a state and file or directory rows follow tasks at the same level. Children
 stay with their parent even when their state comes earlier in the sequence.
 
-=Category= brings together work on the same project across files. A headline
-uses its own or an inherited =CATEGORY= property, then the file's
-=#+CATEGORY:=. Names match regardless of case. Changing category in a
-subtree moves it to that group. A parent and child can have different
-TODO states and still appear together.
+Agenda and Backlinks use =#+CATEGORY:= for file labels. The fallback is
+the filename with its extension, or the containing folder for =index.org=.
+When an explicit label repeats its parent, Agenda uses the fallback.
+Category groups and calendar entries first check the nearest =CATEGORY=
+property on the headline or its ancestors. The calendar stays grouped by
+date and may shorten long labels in multi-day views.
 
-Without an explicit category, Agenda uses the parent folder and file stem.
-For example, =project/dev.org= becomes =project/dev= and
-=project/dev/index.org= also becomes =project/dev=. Files directly under
-=weekly_record/= use =weekly=. Path-derived names are limited to 32 bytes.
+=Category= groups matching headlines directly under the category, across
+files and regardless of case. Without an explicit category, each file has
+its own group even if another file has the same name. A headline nests
+under its nearest visible ancestor in the same group and file. A =[FILE]=
+match appears alongside the top-level headlines.
 
-When one file matches a category, its headlines appear directly under the
-category. With several files, paths are relative to their common directory.
-Its =index.org= supplies tasks directly under the category.
+=Directory= follows physical paths. It hides the common prefix, keeping
+the shared folder if it contains matching files directly. An =index.org=
+in the agenda files can name its folder even when its tasks are hidden.
+Its top-level headlines share a level with ordinary files and subfolders.
+Other files contain their own matching headlines. A category change keeps
+the nearest visible parent in the same file. Equal labels never merge paths.
 
-=Directory= follows the folder hierarchy across categories. The common
-path is hidden, except that the shared folder's name stays visible when
-it contains matching files directly. Each =index.org= represents its folder.
-Its tasks appear before the other files and subfolders. A category change
-inside a file keeps the parent and child together.
+=/= still filters on the underlying category. Without an explicit category,
+=project/dev.org= and =project/dev/index.org= both match =project/dev=.
+Files directly under =weekly_record/= match =weekly=. These path-derived
+filter values are limited to 32 bytes.
 
-If a folder's =index.org= sets =#+CATEGORY:=, Directory uses that name
-for the folder even when its own tasks are filtered out. Otherwise it
-uses the folder name. Paths still determine the tree, so folders with
-the same label remain separate.
-
-For example, suppose =project/index.org= and =project/dev.org= both set
+For example, =project/index.org= and =project/dev.org= both set
 =#+CATEGORY: CMU400=, while =project/notes.org= sets =#+CATEGORY: Research=.
-The same tasks appear in these two trees.
+In Directory, =dev.org= would repeat the folder label, so it keeps its name.
 
 #+begin_example
 Category                       Directory
 CMU400:                        CMU400/
-├─ A Design                    ├─ A Design
-│  └─ N Review                 │  └─ N Review
-└─ dev.org                     ├─ dev.org
-   └─ A Implement              │  └─ A Implement
-Research:                      └─ notes.org
-└─ S Survey                       └─ S Survey
+├─ A Implement                 ├─ A Design
+└─ A Design                    │  └─ N Review
+   └─ N Review                 ├─ dev.org
+Research:                      │  └─ A Implement
+└─ S Survey                    └─ Research
+                                  └─ S Survey
 #+end_example
 
 =Flat= removes group headings and indentation. Entries follow
@@ -2259,9 +2259,9 @@ nearest heading with an =ID=, then falls back to the file ID. It never
 creates an ID. It groups references by source file and shows the line
 number and surrounding text. The highlighted link is the jump target.
 
-Source labels use the file's =#+CATEGORY= when present. Without a category,
-=index.org= uses its parent folder name. Other files use =#+TITLE= or the
-filename without its extension.
+Source labels follow Agenda. Orgmode uses =#+CATEGORY:= when present,
+then the filename including its extension. For =index.org= the fallback
+is the containing folder name. =#+TITLE:= remains the document title.
 
 Orgmode looks for single-line links such as =[[id:abc][Title]]= and
 =[[id:abc::target]]= in the Org agenda files. IDs are matched without

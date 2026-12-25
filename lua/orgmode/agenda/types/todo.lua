@@ -5,6 +5,7 @@ local AgendaLine = require('orgmode.agenda.view.line')
 local AgendaFilter = require('orgmode.agenda.filter')
 local AgendaLineToken = require('orgmode.agenda.view.token')
 local markers = require('orgmode.agenda.markers')
+local names = require('orgmode.files.display_name')
 local build_file_tree = require('orgmode.agenda.file_tree')
 local utils = require('orgmode.utils')
 local agenda_highlights = require('orgmode.colors.highlights')
@@ -110,14 +111,13 @@ function OrgAgendaTodosType:_get_header()
   return 'Global list of TODO items of type: ALL'
 end
 
-local function group_by_category(roots)
+local function group_by_category(roots, outline)
   local groups, by_category = {}, {}
   for _, root in ipairs(roots) do
-    local name = root:get_category()
-    local category = vim.fn.tolower(name)
+    local category = outline[root].key
     local group = by_category[category]
     if not group then
-      group = { name = name, roots = {} }
+      group = { name = outline[root].name, roots = {} }
       by_category[category] = group
       table.insert(groups, group)
     end
@@ -146,23 +146,10 @@ local function add_prefix(line)
   end
 end
 
--- An index.org can name its folder even when none of its tasks match.
--- Only consult agenda files, without opening any additional files on disk.
-local function directory_category(files, filename)
-  local data = files.index and files.index.data
-  if data then
-    local entry = data.files[filename]
-    return entry and entry.has_explicit_category and entry.category
-  end
-  local file = files.files[filename]
-  local category = file and vim.trim(file:get_directive('category') or '')
-  return category ~= '' and category or nil
-end
-
 ---@param bufnr? number
 function OrgAgendaTodosType:render(bufnr)
   self.bufnr = bufnr or 0
-  local roots, children = self:_get_headlines()
+  local roots, children, outline = self:_get_headlines()
   local agendaView = AgendaView:new({ bufnr = self.bufnr, highlighter = self.highlighter })
 
   -- If custom view and no headlines, return empty view
@@ -190,6 +177,9 @@ function OrgAgendaTodosType:render(bufnr)
     end
     for i, headline in ipairs(siblings) do
       local position = parent and tree_position(parent, i == #siblings and not more_files) or {}
+      if rawget(headline, 'is_file_level') then
+        position.file_label = names.source(headline, parent and parent.name)
+      end
       agendaView:add_line(self:_build_line(headline, position))
       if children[headline] then
         add_lines(children[headline], position)
@@ -221,47 +211,36 @@ function OrgAgendaTodosType:render(bufnr)
       add_lines(roots, position, more_files)
     end
   end
-  local function add_directory(dir, position, label)
+  local function add_directory(dir, position, parent_name)
+    local name
     if position then
-      local index = dir.index_file
-      if self.grouping == 'directory' then
-        local filename = vim.fs.joinpath(dir.path, 'index.org')
-        local category = directory_category(self.files, filename)
-        if category then
-          label = category:gsub('/+$', '') .. '/'
-          index = index or { filename = filename }
-        end
-      end
-      label = label or dir.name:gsub('/$', '') .. '/'
+      local filename
+      name, filename = names.directory(self.files, dir.path, parent_name)
+      local index = dir.index_file or (filename and { filename = filename })
       -- The index's top-level tasks share a level with the directory's files.
-      add_path(label, position, index, #dir.children > 0)
+      add_path(name .. '/', position, index, #dir.children > 0)
     end
     for i, child in ipairs(dir.children) do
       local child_position = tree_position(position, i == #dir.children)
       if child.roots then
-        add_path(child.name, child_position, child)
+        add_path(names.source(child.roots[1], name), child_position, child)
       else
-        add_directory(child, child_position)
+        add_directory(child, child_position, name)
       end
     end
   end
   if self.grouping == 'none' then
     add_lines(roots)
   elseif self.grouping == 'directory' then
-    local tree = build_file_tree(roots, true)
+    local tree = build_file_tree(roots)
     -- Omit the common prefix unless the directory has matching files of its own.
     add_directory(tree, tree.has_files and tree_position(nil) or nil)
   else
-    for _, group in ipairs(group_by_category(roots)) do
-      local tree = build_file_tree(group.roots)
-      local label = group.name .. ':'
+    for _, group in ipairs(group_by_category(roots, outline)) do
       local root = tree_position(nil)
-      if tree then
-        add_directory(tree, root, label)
-      else
-        add_path(label, root)
-        add_lines(group.roots, root)
-      end
+      root.name = group.name
+      add_path(group.name .. ':', root)
+      add_lines(group.roots, root)
     end
   end
 
@@ -302,16 +281,7 @@ function OrgAgendaTodosType:_build_line(headline, metadata)
     }))
   end
 
-  local title = headline:get_title()
-  if is_root then
-    title = metadata.file_label
-  elseif is_file_level and self.grouping == 'none' and (title == 'index' or title == 'index.org') then
-    title = vim.fs.basename(vim.fs.dirname(headline.file.filename)) .. '/'
-  elseif is_file_level and metadata.file_label then
-    local filename = vim.fs.basename(headline.file.filename)
-    local stem = filename:gsub('%.org$', '')
-    title = (title == stem or title == filename) and metadata.file_label or (metadata.file_label .. ' — ' .. title)
-  end
+  local title = metadata.file_label or headline:get_title()
   line:add_token(AgendaLineToken:new({
     content = title,
     hl_group = is_root and '@org.agenda.category' or is_file_level and '@org.agenda.file' or nil,
@@ -362,21 +332,33 @@ function OrgAgendaTodosType:get_file_headlines(file)
   return file:get_headlines()
 end
 
----@return OrgHeadline[] roots, table<OrgHeadline, OrgHeadline[]> children
+---@class OrgAgendaOutlineNode
+---@field parent? OrgHeadline
+---@field category string
+---@field key? string
+---@field name? string
+
+---@return OrgHeadline[] roots
+---@return table<OrgHeadline, OrgHeadline[]> children
+---@return table<OrgHeadline, OrgAgendaOutlineNode> outline
 function OrgAgendaTodosType:_get_headlines()
   local items = {}
   local children = {}
   local outline = {}
 
   local function add(headline, parent)
-    -- Outside category mode, category overrides neither split a subtree
-    -- nor affect its order through category-up or category-down.
-    local category = self.grouping == 'category' and vim.fn.tolower(headline:get_category()) or ''
-    if self.grouping == 'none' then
+    local node = { category = '', parent = parent }
+    if self.grouping == 'category' then
+      local name, category = names.entry(headline)
+      node.name = name
+      node.category = vim.fn.tolower(name)
+      -- Equal basenames alone do not make two files part of one project.
+      node.key = category and ('category:' .. node.category) or headline.file.filename
+    elseif self.grouping == 'none' then
       parent = nil
     end
-    outline[headline] = { category = category, parent = parent }
-    while parent and outline[parent].category ~= category do
+    outline[headline] = node
+    while parent and outline[parent].key ~= node.key do
       parent = outline[parent].parent
     end
     local siblings = items
@@ -391,7 +373,10 @@ function OrgAgendaTodosType:_get_headlines()
   local function add_file_root(entry)
     if self:_file_headline_matches(entry) and self:_matches_filters(entry) then
       add(entry)
-      return entry
+      -- A FILETAGS hit is a result in its own right. Only Directory uses it as a container.
+      if self.grouping == 'directory' then
+        return entry
+      end
     end
   end
 
@@ -450,7 +435,7 @@ function OrgAgendaTodosType:_get_headlines()
   if self.grouping ~= 'none' then
     self:_sort(items, self.sorting_strategy, outline)
   end
-  return items, children
+  return items, children, outline
 end
 
 ---@param headline OrgHeadline|OrgIndexedHeadline
@@ -490,7 +475,7 @@ end
 ---@private
 ---@param todos OrgHeadline[]
 ---@param strategies OrgAgendaSortingStrategy[]
----@param outline? table<OrgHeadline, { category: string, parent: OrgHeadline? }>
+---@param outline? table<OrgHeadline, OrgAgendaOutlineNode>
 ---@return OrgHeadline[]
 function OrgAgendaTodosType:_sort(todos, strategies, outline)
   ---@param headline OrgHeadline

@@ -1,5 +1,6 @@
 local Date = require('orgmode.objects.date')
 local Files = require('orgmode.files')
+local names = require('orgmode.files.display_name')
 local config = require('orgmode.config')
 local AgendaFilter = require('orgmode.agenda.filter')
 local AgendaItem = require('orgmode.agenda.agenda_item')
@@ -355,7 +356,7 @@ function OrgAgendaType:_render_overview(view, days)
           priority_length = columns.priority,
         }
         if item.index then
-          local category = item.headline:get_category()
+          local category = item.source_name
           metadata.hide_category = category == previous_category
           previous_category = category
           view:add_line(self:_build_line(item, metadata))
@@ -795,7 +796,8 @@ end
 local function measure_columns(day, compact)
   day.todo_length, day.priority_length = 0, 0
   for i, item in ipairs(day.agenda_items) do
-    local category = item.headline:get_category()
+    local category = names.entry(item.headline)
+    item.source_name = category
     if i == 1 then
       day.category = category
     elseif day.category ~= category then

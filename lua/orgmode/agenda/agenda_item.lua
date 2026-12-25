@@ -29,6 +29,7 @@ end
 ---@field deadline_note? OrgAgendaLineTokenOpts
 ---@field todo_initial string
 ---@field priority_label string
+---@field source_name string Full display name before calendar abbreviation
 ---@field category_label string
 ---@field todo_hl_group? string
 ---@field priority_hl_group? string

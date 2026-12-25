@@ -70,12 +70,17 @@ its scheduled date.
 Open unfinished tasks with =<Leader>oaT= or use =<Leader>oaL= to include
 completed and cancelled tasks. Press =vg= to cycle through three layouts.
 
-- *Category* combines matching entries across files by category and shows
-  relative paths inside each group.
-- *Directory* follows the folder tree across categories. Tasks in =index.org=
-  sit directly under their folder, above the other files. An explicit
-  =#+CATEGORY:= in =index.org= supplies the folder label.
+- *Category* groups headlines directly by explicit category across files.
+  Each file without a category gets its own group. Children stay under
+  their nearest visible ancestor in the same file and category.
+- *Directory* keeps the folder tree and headline hierarchy across category
+  changes. Top-level tasks in =index.org= sit beside files and subfolders.
 - *Flat* sorts all matches by TODO state in one list.
+
+Agenda and Backlinks use =#+CATEGORY:=, then the filename including the
+extension or the folder name for =index.org=. Category and Calendar first
+check the nearest headline =CATEGORY= property. Filters keep their original
+category values, including defaults derived from paths.
 
 Both trees sort siblings at every level in =org_todo_keywords= order.
 Children stay under their parent. Rows without a state, including file
